@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {LAPS,ROAD_HALF,clamp,wrap,ranking,lap,newCars,stepCar,aiDrive,resolveCollisions,trackLeftXZ,steeringInput} from './race.js';
 import './style.css';
-import {createCockpit} from './cockpit.js';
+import {createCockpit,normalizeDriverSide,driverSeatLayout} from './cockpit.js';
 const $=id=>document.getElementById(id), game=$('game');
 let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){$('error').hidden=false;$('error').textContent='此瀏覽器不支援 WebGL，請啟用硬體加速後重新載入。';throw e}
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setClearColor(0x061225);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.3;game.prepend(renderer.domElement);
@@ -51,6 +51,17 @@ function carModel(color){const g=new T.Group(),paint=mat(color,.55,.28);box(1.95
 const models=colors.map(carModel);
 const cockpit=createCockpit(renderer);cockpit.setAspect(innerWidth/innerHeight);
 let cars=newCars(),mode='menu',countdown=3,time=0,goFlash=0,view=0,sound=true,keys=new Set(),last=performance.now(),camReady=false;
+// Preferences also work offline; some file:// browsers restrict storage.
+const driverPreferenceKey='tnr.driver-seat';
+let driverSide='right';
+try{driverSide=normalizeDriverSide(localStorage.getItem(driverPreferenceKey))}catch{}
+function chooseDriverSide(side){
+ driverSide=normalizeDriverSide(side);cockpit.setDriverSide(driverSide);camReady=false;
+ document.querySelectorAll('input[name="driverSeat"]').forEach(input=>{input.checked=input.value===driverSide});
+ try{localStorage.setItem(driverPreferenceKey,driverSide)}catch{}
+}
+document.querySelectorAll('input[name="driverSeat"]').forEach(input=>input.addEventListener('change',()=>{if(input.checked)chooseDriverSide(input.value)}));
+chooseDriverSide(driverSide);
 const player=()=>cars[0];const fmt=t=>{const ms=Math.max(0,Math.floor(t*1000));return String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')};
 let audio,osc,gain,low;
 function audioStart(){if(!sound)return;try{if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();osc=audio.createOscillator();osc.type='sawtooth';low=audio.createBiquadFilter();low.type='lowpass';gain=audio.createGain();gain.gain.value=0;osc.connect(low).connect(gain).connect(audio.destination);osc.start()}audio.resume().catch(()=>{})}catch{}}
@@ -70,7 +81,7 @@ function hud(){const p=player();const sorted=ranking(cars);$('pos').innerHTML=(s
 const target=new T.Vector3();
 function render(dt){for(const c of cars){let f=frame(c.distance),g=models[c.i];g.position.copy(f.p).addScaledVector(f.r,c.lateral);g.rotation.y=Math.atan2(f.t.x,f.t.z)+clamp(c.sideSpeed/Math.max(12,c.speed),-.45,.45)*(c.drift?1.8:.8);g.userData.boost.visible=c.i===0&&mode==='race'&&drive().boost&&pBoost()};const p=player(),f=frame(p.distance),origin=at(p.distance,p.lateral,.9);let pCam;
 if(mode==='menu'){const angle=performance.now()*.00012;pCam=origin.clone().add(new T.Vector3(Math.sin(angle)*12,5,Math.cos(angle)*12));target.copy(origin).add(new T.Vector3(0,.6,0))}
-else if(view===1){pCam=origin.clone().addScaledVector(f.t,.2).addScaledVector(f.r,-.34).add(new T.Vector3(0,.76,0));target.copy(pCam).addScaledVector(f.t,28).add(new T.Vector3(0,-.65,0))}
+else if(view===1){pCam=origin.clone().addScaledVector(f.t,.2).addScaledVector(f.r,driverSeatLayout(driverSide).lateral).add(new T.Vector3(0,.76,0));target.copy(pCam).addScaledVector(f.t,28).add(new T.Vector3(0,-.65,0))}
 else if(view===2){pCam=origin.clone().addScaledVector(f.t,-20).add(new T.Vector3(0,13,0));target.copy(at(p.distance+19,0,.6))}
 else{pCam=origin.clone().addScaledVector(f.t,-8.8).add(new T.Vector3(0,3.4,0));target.copy(at(p.distance+20,p.lateral*.7,1))}
 if(!camReady){camera.position.copy(pCam);camReady=true}else camera.position.lerp(pCam,1-Math.exp(-dt*9));camera.lookAt(target);camera.fov+=(65+(mode==='race'&&drive().boost&&pBoost()?8:0)-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();const inside=view===1&&mode!=='menu';models[0].visible=!inside;game.classList.toggle('cockpit-view',inside);if(inside){cockpit.gauges(p,mode==='race'?drive().steer:0,dt);cockpit.updateMirrors(scene,origin.clone().add(new T.Vector3(0,-.9,0)),f.t,f.r,dt)}else cockpit.hide();renderer.render(scene,camera);if(inside)cockpit.draw()}

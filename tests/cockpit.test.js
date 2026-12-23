@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
-import {mirrorPose,steeringWheelTarget} from '../src/cockpit.js';
+import {mirrorPose,steeringWheelTarget,driverSeatLayout,normalizeDriverSide} from '../src/cockpit.js';
 import {steeringInput,trackLeftXZ} from '../src/race.js';
 
 test('wheel turns counterclockwise for left and clockwise for right',()=>{
@@ -21,4 +21,17 @@ test('rear mirror cameras face backward and side mirrors look outward on all hea
   assert.ok(l.direction.dot(tangent)<-.9);assert.ok(r.direction.dot(tangent)<-.9);
   assert.ok(l.position.clone().sub(p).dot(left)>1);assert.ok(r.position.clone().sub(p).dot(left)<-1);
  }
+});
+
+test('left and right driver seat shift both the cockpit and the world camera symmetrically',()=>{
+ for(const aspect of [1.25,16/9,21/9]){
+  const left=driverSeatLayout('left',aspect),right=driverSeatLayout('right',aspect);
+  assert.ok(left.screenX<0&&right.screenX>0);
+  assert.equal(left.screenX,-right.screenX);
+  assert.ok(left.lateral>0&&right.lateral<0);
+  assert.equal(left.lateral,-right.lateral);
+  assert.ok(Math.abs(left.screenX/aspect-.0)<.4);
+ }
+ assert.equal(normalizeDriverSide(null),'right');
+ assert.equal(normalizeDriverSide('unknown'),'right');
 });
