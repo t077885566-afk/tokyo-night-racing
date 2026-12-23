@@ -80,3 +80,12 @@
 #cache-status:empty{display:none}
 #cache-status{margin:5px 0;color:#61e1ec}
 .mobile-mode #refresh-game{min-height:44px;touch-action:manipulation}
+
+/* Thumb-friendly mobile nitro latch and brake-to-drift. */
+.touch-extra button[data-drive="boost"]{width:86px;height:46px;letter-spacing:.03em}
+#touch-controls button.latched{background:#ffc457;color:#18202b;border-color:#fff1bc;box-shadow:0 0 20px #ffbd4baa}
+#touch-controls button[data-drive="brake"]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#touch-controls button[data-drive="brake"] small{font-size:10px;font-weight:600;opacity:.82}
+#touch-controls button.drift-ready:not(.pressed){border-color:#61e1ec;box-shadow:0 0 12px #61e1ec66}
+@media(orientation:portrait){.touch-extra button[data-drive="boost"]{width:70px}}
+@media(max-height:440px) and (orientation:landscape){.touch-extra button[data-drive="boost"]{height:42px}}

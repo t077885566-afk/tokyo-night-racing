@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {freshGameURL,clearGameCaches,GAME_CACHE_PREFIX} from '../src/cache.js';
 test('hosted game reloads with a unique query, preserving other parameters and fragment',()=>{
  const x=new URL(freshGameURL('https://example.com/game.html?lang=zh#menu',123));
- assert.equal(x.pathname,'/game.html');assert.equal(x.searchParams.get('lang'),'zh');assert.equal(x.searchParams.get('tnr_v'),'1.3.2');assert.equal(x.searchParams.get('tnr_reload'),'123');assert.equal(x.hash,'#menu');
+ assert.equal(x.pathname,'/game.html');assert.equal(x.searchParams.get('lang'),'zh');assert.equal(x.searchParams.get('tnr_v'),'1.3.3');assert.equal(x.searchParams.get('tnr_reload'),'123');assert.equal(x.hash,'#menu');
  assert.notEqual(freshGameURL(x.href,124),x.href);
 });
 test('local files reload normally instead of inventing hosted URLs',()=>{
