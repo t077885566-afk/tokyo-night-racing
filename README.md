@@ -46,7 +46,15 @@ npm run offline
 npm run build
 npm run preview
 ```
-dist/ 為靜態網站輸出，使用相對路徑。若要部署至 GitHub Pages，須先確認帳號方案支援私人 Repository 與所需的網站存取限制；不將 Repository 改為公開。可以將 dist/ 放在其他經授權的靜態主機上，或使用單檔離線版。
+dist/ 為靜態網站輸出，使用相對路徑。可以將 dist/ 放在經授權的靜態主機上，或使用單檔離線版。
+
+## GitHub Pages（由專案所有者選擇公開）
+1. 所有者檢查原始碼及 Git 歷史，確認可公開後，於 Settings → General → Danger Zone → Change repository visibility 選擇 Public。
+2. Settings → Pages → Build and deployment → Source 選擇 GitHub Actions。
+3. Actions → Deploy game to GitHub Pages → Run workflow，選擇 main。
+4. 等待部署成功，由 Pages 設定頁取得網址。之後 main 的更新會自動測試、建置與部署。
+
+工作流程在 Repository 私人狀態下跳過部署；不會改動 Repository 可見性。Pages 僅提供靜態遊戲，跨裝置多人對戰仍需要獨立的連線服務。
 
 ## 測試與架構
 - src/race.js：獨立競速邏輯、車輛狀態、AI、撞擊、名次、三圈完賽。
