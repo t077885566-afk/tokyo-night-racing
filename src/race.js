@@ -2,6 +2,9 @@ export const LAPS=3, ROAD_HALF=8.3, CAR_HALF=0.86;
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const wrap=(n,l)=>((n%l)+l)%l;
 export const delta=(a,b,l)=>wrap(a-b+l/2,l)-l/2;
+// Positive lateral displacement is track-left when viewed along the tangent.
+export const trackLeftXZ=(t)=>({x:t.z,z:-t.x});
+export const steeringInput=(keys)=>Number(keys.has('KeyA')||keys.has('ArrowLeft'))-Number(keys.has('KeyD')||keys.has('ArrowRight'));
 export const progress=(car,length)=>car.distance/length;
 export const ranking=(cars)=>[...cars].sort((a,b)=>a.finish!==null&&b.finish!==null?a.finish-b.finish:a.finish!==null?-1:b.finish!==null?1:b.distance-a.distance);
 export const lap=(car,length)=>clamp(Math.floor(car.distance/length)+1,1,LAPS);
