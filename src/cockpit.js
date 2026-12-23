@@ -19,39 +19,52 @@ export function createCockpit(renderer){
  const light=new T.DirectionalLight(0xadcaff,1.7);light.position.set(-3,5,6);scene.add(light);
  const layout=new T.Group();scene.add(layout);
  const carbon=basic(0x121a26), trim=basic(0x263546), shadow=basic(0x080d16), stitching=basic(0x44bdc6);
- const paint=metal(0x318ca4,.31), hoodDark=metal(0x1c5267,.4), hoodLight=metal(0x4baabd,.37);
+ const paint=metal(0x245c70,.42), hoodDark=metal(0x1c3647,.5);
+ const dashTop=basic(0x1e2935),dashTexture=basic(0x151f29),silver=basic(0x617179),seam=basic(0x394956);
  function polygon(points,material,z=0,parent=layout){
    const s=new T.Shape();points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();
    const mesh=new T.Mesh(new T.ShapeGeometry(s),material);mesh.position.z=z;parent.add(mesh);return mesh;
  }
  function rect(w,h,x,y,z,material,parent=layout){const m=new T.Mesh(new T.PlaneGeometry(w,h),material);m.position.set(x,y,z);parent.add(m);return m}
- // The bonnet is visibly outside of the windscreen, ahead of the dashboard.
- polygon([[-.65,-.60],[-.37,-.30],[-.20,-.24],[.20,-.24],[.37,-.30],[.65,-.60]],paint,-.02);
- polygon([[-.35,-.30],[-.20,-.24],[-.15,-.60],[-.48,-.60]],hoodDark,.005);
- polygon([[.35,-.30],[.20,-.24],[.15,-.60],[.48,-.60]],hoodDark,.005);
- polygon([[-.17,-.25],[.17,-.25],[.12,-.29],[-.12,-.29]],hoodLight,.01);
+ // From the driver's eye the bonnet is just a narrow glimpse above the dash.
+ // Keep the bulk of the body below the windscreen sill.
+ polygon([[-.78,-.58],[-.58,-.37],[-.39,-.325],[-.14,-.315],[.14,-.315],[.39,-.325],[.58,-.37],[.78,-.58]],paint,-.02);
+ polygon([[-.58,-.37],[-.39,-.325],[-.34,-.36],[-.53,-.42]],hoodDark,.005);
+ polygon([[.58,-.37],[.39,-.325],[.34,-.36],[.53,-.42]],hoodDark,.005);
  // Roof lining and slim windscreen pillars.
  polygon([[-1,1],[-.98,.79],[-.87,.36],[-.73,-.48],[-.90,-.56],[-1,-.26]],carbon,.04);
  polygon([[1,1],[.98,.79],[.87,.36],[.73,-.48],[.90,-.56],[1,-.26]],carbon,.04);
  polygon([[-1,1],[1,1],[1,.93],[-1,.93]],shadow,.045);
  polygon([[-.985,.84],[-.94,.74],[-.80,-.45],[-.84,-.43]],trim,.06);
  polygon([[.985,.84],[.94,.74],[.80,-.45],[.84,-.43]],trim,.06);
- // Contoured dashboard, fascia and instrument hood.
- polygon([[-1,-.48],[-.84,-.44],[-.55,-.43],[-.29,-.46],[-.18,-.39],[.20,-.39],[.36,-.48],[.70,-.44],[1,-.50],[1,-1],[-1,-1]],carbon,.12);
- polygon([[-1,-.52],[-.77,-.48],[-.45,-.49],[-.27,-.53],[-.18,-.47],[.20,-.47],[.36,-.54],[.70,-.49],[1,-.55],[1,-.60],[.70,-.54],[.36,-.59],[.20,-.51],[-.18,-.51],[-.27,-.58],[-.45,-.54],[-.77,-.53],[-1,-.57]],trim,.14);
- polygon([[-1,-.66],[-.62,-.62],[-.45,-.68],[-.45,-1],[-1,-1]],shadow,.16);
- polygon([[1,-.66],[.62,-.62],[.45,-.68],[.45,-1],[1,-1]],shadow,.16);
+ // Higher, curved dashboard sill and a layered, dark cockpit fascia.
+ polygon([[-1,-.38],[-.84,-.35],[-.63,-.33],[-.36,-.35],[-.25,-.34],[-.18,-.29],[.20,-.29],[.28,-.34],[.53,-.35],[.8,-.33],[1,-.38],[1,-1],[-1,-1]],carbon,.12);
+ polygon([[-1,-.38],[-.84,-.35],[-.63,-.33],[-.36,-.35],[-.25,-.34],[-.18,-.29],[.20,-.29],[.28,-.34],[.53,-.35],[.8,-.33],[1,-.38],[1,-.51],[.8,-.47],[.53,-.46],[.28,-.50],[.2,-.40],[-.18,-.40],[-.25,-.50],[-.63,-.46],[-.84,-.47],[-1,-.52]],dashTop,.135);
+ polygon([[-1,-.54],[-.77,-.50],[-.45,-.51],[-.27,-.56],[-.18,-.48],[.20,-.48],[.36,-.57],[.70,-.52],[1,-.56],[1,-.59],[.70,-.55],[.36,-.60],[.20,-.51],[-.18,-.51],[-.27,-.59],[-.45,-.54],[-.77,-.53],[-1,-.57]],trim,.14);
+ polygon([[-1,-.67],[-.62,-.63],[-.43,-.68],[-.40,-1],[-1,-1]],dashTexture,.16);
+ polygon([[1,-.67],[.62,-.63],[.43,-.68],[.40,-1],[1,-1]],dashTexture,.16);
+ // Recessed air vents with slats and satin surrounds.
  for(let side of [-1,1]){
-  for(let i=0;i<5;i++)rect(.115,.011,side*(.72+i*.003),-.68-i*.028,.18,trim);
-  rect(.16,.012,side*.72,-.83,.19,stitching);
+  const x=side*.73;
+  rect(.19,.17,x,-.59,.175,trim);
+  rect(.17,.145,x,-.59,.18,shadow);
+  for(let i=0;i<5;i++)rect(.143,.009,x,-.54-i*.024,.19,silver);
+  rect(.011,.103,x,-.59,.20,trim);
+  rect(.22,.009,x,-.72,.19,seam);
+  rect(.15,.006,x,-.75,.19,stitching);
+ }
+ // Simple center-console controls below the dash, visible around the wheel.
+ for(let side of [-1,1]){
+  for(let i=0;i<3;i++)rect(.04,.025,side*(.43+i*.052),-.82,.19,shadow);
+  rect(.19,.006,side*.50,-.86,.20,seam);
  }
  // Dynamic digital race cluster in an actual dashboard-mounted display.
  const gaugeCanvas=document.createElement('canvas');gaugeCanvas.width=640;gaugeCanvas.height=220;
  const ctx=gaugeCanvas.getContext('2d'),gaugeTex=new T.CanvasTexture(gaugeCanvas);gaugeTex.colorSpace=T.SRGBColorSpace;
- const cluster=new T.Group();cluster.position.set(.02,-.53,.23);scene.add(cluster);
+ const cluster=new T.Group();cluster.position.set(.02,-.46,.23);scene.add(cluster);
  const clusterFrame=rect(.87,.30,0,0,0,shadow,cluster);
  const clusterScreen=rect(.81,.245,0,0,.01,new T.MeshBasicMaterial({map:gaugeTex,toneMapped:false}),cluster);
- const wheel=new T.Group();wheel.position.set(.02,-.77,.62);scene.add(wheel);
+ const wheel=new T.Group();wheel.position.set(.02,-.73,.62);scene.add(wheel);
  const rim=metal(0x19212b,.75),hub=metal(0x364455,.5);
  const ring=new T.Mesh(new T.TorusGeometry(.29,.045,12,56),rim);wheel.add(ring);
  const outer=new T.Mesh(new T.TorusGeometry(.29,.009,6,56),trim);outer.position.z=.039;wheel.add(outer);
@@ -65,8 +78,8 @@ export function createCockpit(renderer){
  const rearCamera=new T.PerspectiveCamera(64,2.6,.2,650);
  const mirrors=[
   {kind:'center',x:0,y:.67,w:.39,h:.205},
-  {kind:'left',x:-.82,y:-.13,w:.25,h:.175},
-  {kind:'right',x:.82,y:-.13,w:.25,h:.175}
+  {kind:'left',x:-.82,y:-.235,w:.225,h:.16},
+  {kind:'right',x:.82,y:-.235,w:.225,h:.16}
  ].map(m=>{
   const rt=new T.WebGLRenderTarget(m.kind==='center'?420:256,m.kind==='center'?150:112,{depthBuffer:true});
   rt.texture.repeat.x=-1;rt.texture.offset.x=1;
@@ -80,7 +93,7 @@ export function createCockpit(renderer){
  function setAspect(aspect){
   camera.left=-aspect;camera.right=aspect;camera.updateProjectionMatrix();layout.scale.x=aspect;
   // Keep circular controls circles, even on ultrawide or portrait displays.
-  cluster.scale.setScalar(Math.min(1,aspect/1.25));wheel.scale.copy(cluster.scale).multiplyScalar(.78);
+  cluster.scale.setScalar(Math.min(1,aspect/1.25));wheel.scale.copy(cluster.scale).multiplyScalar(.82);
  }
  function gauges(car,steer,dt){
   angle+=(steeringWheelTarget(steer)-angle)*(1-Math.exp(-dt*13));wheel.rotation.z=angle;
