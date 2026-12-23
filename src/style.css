@@ -9,3 +9,74 @@
 .track-choice{border:0;padding:0;margin:0 0 12px;min-width:0}.track-choice legend{font-size:12px;font-weight:700;color:#a4bccb;letter-spacing:.12em;margin-bottom:7px}.track-options{display:flex;gap:8px}.track-options label{position:relative;flex:1;min-width:0;cursor:pointer}.track-options input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}.track-options span{display:grid;grid-template-columns:78px 1fr;grid-template-rows:auto auto;align-items:center;column-gap:6px;padding:6px;border:1px solid #3a5067;border-radius:4px;background:#0a1422e8;min-height:64px}.track-options canvas{grid-row:1/3;width:78px;height:42px}.track-options b{font-size:12px;color:#edf7fc}.track-options small{font-size:10px;color:#9eb5c7}.track-options input:checked+span{border-color:#61e1ec;background:#183440;box-shadow:inset 3px 0 #61e1ec}.track-options input:focus-visible+span{outline:3px solid #f9c43a;outline-offset:3px}
 @media(max-height:850px){.menu-panel h1{font-size:clamp(55px,10vh,95px);margin-bottom:12px}.menu-panel .specs{margin:10px 0}.menu-panel .kicker{margin-bottom:10px}.menu-panel p{margin:7px 0}.track-choice,.driver-choice{margin-bottom:8px}.menu-panel .primary,.menu-panel .secondary{padding:10px 15px}}
 @media(max-height:610px){.overlay#menu{align-items:flex-start;overflow-y:auto}.menu-panel{padding:18px 0}.menu-panel h1{font-size:56px}}
+
+/* Mobile controls: retain desktop HUD and keyboard outside mobile mode. */
+#touch-controls{position:absolute;inset:0;pointer-events:none;z-index:4;touch-action:none}
+#touch-controls button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:14px;display:grid;place-items:center;font-weight:850;padding:0;box-shadow:0 4px 18px #0006;background:#101e30d9;border:1px solid #81a5bb;color:#f3faff}
+#touch-controls button.pressed{background:#61e1ecdd;color:#081622;border-color:#d3ffff;box-shadow:inset 0 0 0 2px #d3ffff88}
+.touch-left,.touch-right{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:10px}
+.touch-left{left:max(12px,env(safe-area-inset-left));align-items:flex-end}
+.touch-right{right:max(12px,env(safe-area-inset-right));flex-direction:column;align-items:flex-end;gap:8px}
+.touch-left button{width:clamp(62px,10vw,92px);height:clamp(62px,16vh,84px);font-size:26px}
+.touch-extra,.touch-pedals{display:flex;gap:8px}
+.touch-extra button{width:64px;height:42px;font-size:13px}
+.touch-pedals button{width:68px;height:clamp(62px,16vh,84px);font-size:15px}
+.touch-pedals button[data-drive="accel"]{width:86px;background:#135a66df;border-color:#61e1ec}
+.touch-pedals button[data-drive="brake"]{border-color:#ffac82}
+.touch-extra button[data-drive="boost"]{border-color:#ffc457;color:#ffc457}
+.touch-top{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 48px)}
+.touch-top button{height:34px;width:56px;font-size:12px}
+.mobile-mode .controls{display:none}
+.mobile-mode .top{padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));gap:8px}
+.mobile-mode .brand{display:none}
+.mobile-mode .stats{gap:14px}
+.mobile-mode .stats div{min-width:48px}
+.mobile-mode .stats strong{font-size:23px}
+.mobile-mode .stats em{font-size:13px}
+.mobile-mode .stats small{font-size:9px}
+.mobile-mode .top button{padding:7px 11px;min-height:35px}
+.mobile-mode .left,.mobile-mode.cockpit-view .left{top:58px;left:max(10px,env(safe-area-inset-left));transform:none;padding:4px}
+.mobile-mode .left canvas{width:90px;height:75px}
+.mobile-mode #leader{display:none}
+.mobile-mode .speed,.mobile-mode.cockpit-view .speed{display:block;left:50%;right:auto;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);min-width:0;width:110px;text-align:center;padding:5px 6px;border:0;border-bottom:2px solid #61e1ec;background:#0a1321b3;border-radius:7px}
+.mobile-mode .speed #speed{font-size:42px}
+.mobile-mode .nitro{margin-top:5px;gap:5px;font-size:8px}
+.mobile-mode .nitro>div{width:66px;height:5px}
+.mobile-mode #drift{margin-top:3px;font-size:8px;height:10px;white-space:nowrap}
+.mobile-mode #notice{top:42%;font-size:56px}
+.mobile-mode #menu{overflow:auto;align-items:flex-start}
+.mobile-mode .menu-panel{width:min(490px,94vw);margin:max(10px,env(safe-area-inset-top)) auto;padding:12px 0 20px}
+.mobile-mode .menu-panel h1{font-size:clamp(38px,9vw,68px);line-height:.84;margin-bottom:8px}
+.mobile-mode .menu-panel h1 br{display:none}
+.mobile-mode .menu-panel h1 span{margin-left:.1em}
+.mobile-mode .menu-panel .specs{margin:8px 0}
+.mobile-mode .menu-panel p{margin:5px 0;font-size:12px}
+.mobile-mode .menu-panel .kicker{margin-bottom:8px}
+.mobile-mode .track-options span{grid-template-columns:60px 1fr}
+.mobile-mode .track-options canvas{width:60px}
+.mobile-mode .driver-options span{padding:8px 9px}
+.mobile-mode .dialog{max-height:94%;overflow:auto;padding:18px}
+.mobile-mode .dialog h2{font-size:32px}
+@media(orientation:portrait){
+.mobile-mode .speed,.mobile-mode.cockpit-view .speed{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 155px)}
+.mobile-mode .touch-left button{width:61px;height:70px}
+.mobile-mode .touch-pedals button{width:58px;height:70px}
+.mobile-mode .touch-pedals button[data-drive="accel"]{width:70px}
+.mobile-mode .touch-extra button{width:58px}
+.mobile-mode .touch-left,.mobile-mode .touch-right{gap:6px}
+}
+@media(max-height:440px) and (orientation:landscape){
+.mobile-mode .touch-left button,.mobile-mode .touch-pedals button{height:58px}
+.mobile-mode .touch-extra button{height:36px}
+.mobile-mode .speed #speed{font-size:34px}
+.mobile-mode .left canvas{width:72px;height:60px}
+.mobile-mode .menu-panel{margin:0 auto;padding:10px 0 18px}
+}
+
+.cache-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px}
+.game-version{font-size:11px;font-weight:750;color:#9eb5c7;letter-spacing:.1em;white-space:nowrap}
+#refresh-game{font-size:12px;padding:8px 10px;background:#0a1422c9;color:#a9dce3;min-height:38px}
+#refresh-game:disabled{opacity:.6;cursor:wait}
+#cache-status:empty{display:none}
+#cache-status{margin:5px 0;color:#61e1ec}
+.mobile-mode #refresh-game{min-height:44px;touch-action:manipulation}
