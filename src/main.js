@@ -1,9 +1,12 @@
+import {installCacheControls} from './cache.js';
+import {createTouchInput,combineDrive} from './touch.js';
 import * as T from 'three';
 import {LAPS,ROAD_HALF,clamp,wrap,ranking,lap,newCars,stepCar,aiDrive,resolveCollisions,trackLeftXZ,steeringInput} from './race.js';
 import './style.css';
 import {TRACKS,getTrack,createTrackCurve,trackMap} from './tracks.js';
 import {createCockpit,normalizeDriverSide,driverSeatLayout} from './cockpit.js';
 const $=id=>document.getElementById(id), game=$('game');
+installCacheControls();
 let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){$('error').hidden=false;$('error').textContent='此瀏覽器不支援 WebGL，請啟用硬體加速後重新載入。';throw e}
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setClearColor(0x061225);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.3;game.prepend(renderer.domElement);
 let scene,track=getTrack('bay'),curve,length,N;
@@ -113,15 +116,40 @@ const player=()=>cars[0];const fmt=t=>{const ms=Math.max(0,Math.floor(t*1000));r
 let audio,osc,gain,low;
 function audioStart(){if(!sound)return;try{if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();osc=audio.createOscillator();osc.type='sawtooth';low=audio.createBiquadFilter();low.type='lowpass';gain=audio.createGain();gain.gain.value=0;osc.connect(low).connect(gain).connect(audio.destination);osc.start()}audio.resume().catch(()=>{})}catch{}}
 function updateAudio(){if(!audio)return;const active=sound&&(mode==='race'||mode==='countdown');gain.gain.setTargetAtTime(active?.035:0,audio.currentTime,.09);osc.frequency.setTargetAtTime(42+player().speed*2.1,audio.currentTime,.08);low.frequency.setTargetAtTime(160+player().speed*8,audio.currentTime,.08)}
-function reset(){cars=newCars();time=0;countdown=3;goFlash=0;camReady=false;keys.clear();mode='countdown';$('menu').classList.add('hidden');$('overlay').classList.add('hidden');$('hud').hidden=false;$('notice').textContent='3';audioStart()}
-function pause(){if(mode==='race'||mode==='countdown'){mode='pause';$('resultTag').textContent='RACE PAUSED';$('resultTitle').textContent='暫停';$('resultText').textContent='準備好後繼續競速。';$('resume').hidden=false;$('overlay').classList.remove('hidden');keys.clear()}else if(mode==='pause')resume()}
+function reset(){cars=newCars();time=0;countdown=3;goFlash=0;camReady=false;keys.clear();clearTouch();mode='countdown';$('menu').classList.add('hidden');$('overlay').classList.add('hidden');$('hud').hidden=false;$('notice').textContent='3';audioStart()}
+function pause(){if(mode==='race'||mode==='countdown'){clearTouch();mode='pause';$('resultTag').textContent='RACE PAUSED';$('resultTitle').textContent='暫停';$('resultText').textContent='準備好後繼續競速。';$('resume').hidden=false;$('overlay').classList.remove('hidden');keys.clear()}else if(mode==='pause')resume()}
 function resume(){if(mode!=='pause')return;mode=countdown>0?'countdown':'race';$('overlay').classList.add('hidden');audioStart()}
-function finish(){mode='finish';const p=player(),place=ranking(cars).indexOf(p)+1;$('resultTag').textContent='RACE COMPLETE';$('resultTitle').textContent=place===1?'優勝！':'完賽！';$('resultText').textContent='排名 '+place+' / 6　｜　總時間 '+fmt(p.finish)+'\n最快單圈 '+fmt(p.best);$('resume').hidden=true;$('overlay').classList.remove('hidden');$('notice').textContent=''}
-$('start').onclick=reset;$('restart').onclick=reset;$('pause').onclick=pause;$('resume').onclick=resume;$('home').onclick=()=>{mode='menu';cars=newCars();camReady=false;keys.clear();$('hud').hidden=true;$('overlay').classList.add('hidden');$('menu').classList.remove('hidden')};$('sound').onclick=()=>{sound=!sound;$('sound').textContent='音效：'+(sound?'開啟':'關閉');if(sound)audioStart()};
+function finish(){clearTouch();mode='finish';const p=player(),place=ranking(cars).indexOf(p)+1;$('resultTag').textContent='RACE COMPLETE';$('resultTitle').textContent=place===1?'優勝！':'完賽！';$('resultText').textContent='排名 '+place+' / 6　｜　總時間 '+fmt(p.finish)+'\n最快單圈 '+fmt(p.best);$('resume').hidden=true;$('overlay').classList.remove('hidden');$('notice').textContent=''}
+$('start').onclick=reset;$('restart').onclick=reset;$('pause').onclick=pause;$('resume').onclick=resume;$('home').onclick=()=>{mode='menu';cars=newCars();camReady=false;keys.clear();clearTouch();$('hud').hidden=true;$('overlay').classList.add('hidden');$('menu').classList.remove('hidden')};$('sound').onclick=()=>{sound=!sound;$('sound').textContent='音效：'+(sound?'開啟':'關閉');if(sound)audioStart()};
 const valid=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','KeyC','KeyR'];
 addEventListener('keydown',e=>{if(valid.includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;if(e.code==='Escape')pause();if(e.code==='KeyR'&&mode!=='menu')reset();if(e.code==='KeyC'){view=(view+1)%3;camReady=false}});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();if(mode==='race'||mode==='countdown')pause()});
-const down=(...k)=>k.some(v=>keys.has(v));
-function drive(){return {accel:down('KeyW','ArrowUp'),brake:down('KeyS','ArrowDown'),steer:steeringInput(keys),boost:down('ShiftLeft','ShiftRight'),drift:down('Space')}}
+// Independent pointer IDs allow simultaneous throttle, steering and boost.
+const touchPointers=createTouchInput(), touchControls=$('touch-controls');
+const coarse=matchMedia('(pointer: coarse)');
+let deviceMode='auto';
+try{const saved=localStorage.getItem('tnr.device-mode');if(['auto','mobile','desktop'].includes(saved))deviceMode=saved}catch{}
+const mobile=()=>deviceMode==='mobile'||(deviceMode==='auto'&&(coarse.matches||navigator.maxTouchPoints>0&&innerWidth<1000));
+function clearTouch(){touchPointers.clear();touchControls.querySelectorAll('[data-drive]').forEach(b=>b.classList.remove('pressed'))}
+function syncTouch(){const show=mobile()&&(mode==='race'||mode==='countdown');if(touchControls.hidden===show){touchControls.hidden=!show;if(!show)clearTouch()}}
+function syncDevice(){
+ const enabled=mobile();game.classList.toggle('mobile-mode',enabled);
+ document.querySelectorAll('input[name="deviceMode"]').forEach(i=>i.checked=i.value===deviceMode);
+ $('device-hint').textContent=enabled?'手機觸控操作 · 建議橫向遊玩 · 可同時按住油門與轉向':'WASD / 方向鍵移動 · SPACE 甩尾 · SHIFT 氮氣 · C 切換視角';
+ renderer.setPixelRatio(Math.min(devicePixelRatio,enabled?1.15:1.7));syncTouch();
+}
+document.querySelectorAll('input[name="deviceMode"]').forEach(i=>i.addEventListener('change',()=>{if(i.checked){deviceMode=i.value;try{localStorage.setItem('tnr.device-mode',deviceMode)}catch{}syncDevice()}}));
+coarse.addEventListener?.('change',syncDevice);
+touchControls.querySelectorAll('[data-drive]').forEach(button=>{
+ const action=button.dataset.drive;
+ button.addEventListener('pointerdown',e=>{if(touchControls.hidden||e.button!==0)return;e.preventDefault();touchPointers.press(e.pointerId,action);button.setPointerCapture(e.pointerId);button.classList.add('pressed')});
+ const end=e=>{touchPointers.release(e.pointerId);button.classList.toggle('pressed',touchPointers.has(action))};
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,end);
+ button.addEventListener('contextmenu',e=>e.preventDefault());
+});
+$('touch-camera').onclick=()=>{view=(view+1)%3;camReady=false};
+addEventListener('blur',clearTouch);document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTouch();keys.clear();if(mode==='race'||mode==='countdown')pause()}});
+syncDevice();
+function drive(){return combineDrive(keys,touchPointers,steeringInput)}
 function update(dt){const p=player();if(mode==='countdown'){countdown-=dt;$('notice').textContent=String(Math.max(1,Math.ceil(countdown)));if(countdown<=0){mode='race';goFlash=1;$('notice').textContent='GO!'}}if(mode==='race'){time+=dt;goFlash-=dt;if(goFlash<=0)$('notice').textContent='';for(const c of cars){let turn=bend(c.distance);stepCar(c,c.i?aiDrive(c,cars,turn,length,time):drive(),dt,turn,length,time)}resolveCollisions(cars,length);if(p.finish!==null)finish()}}
 const map=$('map'),ctx=map.getContext('2d');let mapData=trackMap(curve);
 function xy(p){const {cx,cz,width,height}=mapData,scale=Math.min(150/width,120/height);return [90+(p.x-cx)*scale,75+(p.z-cz)*scale]}
@@ -145,4 +173,4 @@ else if(view===2){pCam=origin.clone().addScaledVector(f.t,-20).add(new T.Vector3
 else{pCam=origin.clone().addScaledVector(f.t,-8.8).add(new T.Vector3(0,3.4,0));target.copy(at(p.distance+20,p.lateral*.7,1))}
 if(!camReady){camera.position.copy(pCam);camReady=true}else camera.position.lerp(pCam,1-Math.exp(-dt*9));camera.lookAt(target);camera.fov+=(65+(mode==='race'&&drive().boost&&pBoost()?8:0)-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();const inside=view===1&&mode!=='menu';models[0].visible=!inside;game.classList.toggle('cockpit-view',inside);if(inside){cockpit.gauges(p,mode==='race'?drive().steer:0,dt);cockpit.updateMirrors(scene,origin.clone().add(new T.Vector3(0,-.9,0)),f.t,f.r,dt)}else cockpit.hide();renderer.render(scene,camera);if(inside)cockpit.draw()}
 function pBoost(){return player().boost>0}
-addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();cockpit.setAspect(camera.aspect)});function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);render(dt);if(!$('hud').hidden)hud();updateAudio();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('resize',()=>{clearTouch();syncDevice();renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();cockpit.setAspect(camera.aspect)});function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);syncTouch();render(dt);if(!$('hud').hidden)hud();updateAudio();requestAnimationFrame(loop)}requestAnimationFrame(loop);

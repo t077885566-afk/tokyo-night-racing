@@ -1,6 +1,6 @@
 {
   "name": "tokyo-night-racing",
-  "version": "1.3.0",
+  "version": "1.3.2",
   "description": "Original Tokyo-inspired 3D arcade racer",
   "scripts": {
     "test": "node --test",
