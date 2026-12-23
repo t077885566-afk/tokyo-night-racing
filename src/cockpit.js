@@ -10,6 +10,12 @@ export function mirrorPose(position, tangent, left, kind) {
   };
 }
 export const steeringWheelTarget=(steer)=>steer*.7;
+// Track-left is positive, whereas screen-left is negative.
+export const normalizeDriverSide=(side)=>side==='left'?'left':'right';
+export function driverSeatLayout(side,aspect=1.78){
+ const left=normalizeDriverSide(side)==='left';
+ return {screenX:(left?-1:1)*.29*aspect,lateral:left?.38:-.38};
+}
 const basic=(color)=>new T.MeshBasicMaterial({color,side:T.DoubleSide});
 const metal=(color,roughness=.48)=>new T.MeshStandardMaterial({color,roughness,metalness:.25,side:T.DoubleSide});
 export function createCockpit(renderer){
@@ -38,8 +44,8 @@ export function createCockpit(renderer){
  polygon([[-.985,.84],[-.94,.74],[-.80,-.45],[-.84,-.43]],trim,.06);
  polygon([[.985,.84],[.94,.74],[.80,-.45],[.84,-.43]],trim,.06);
  // Higher, curved dashboard sill and a layered, dark cockpit fascia.
- polygon([[-1,-.38],[-.84,-.35],[-.63,-.33],[-.36,-.35],[-.25,-.34],[-.18,-.29],[.20,-.29],[.28,-.34],[.53,-.35],[.8,-.33],[1,-.38],[1,-1],[-1,-1]],carbon,.12);
- polygon([[-1,-.38],[-.84,-.35],[-.63,-.33],[-.36,-.35],[-.25,-.34],[-.18,-.29],[.20,-.29],[.28,-.34],[.53,-.35],[.8,-.33],[1,-.38],[1,-.51],[.8,-.47],[.53,-.46],[.28,-.50],[.2,-.40],[-.18,-.40],[-.25,-.50],[-.63,-.46],[-.84,-.47],[-1,-.52]],dashTop,.135);
+ polygon([[-1,-.38],[-.84,-.35],[-.63,-.33],[-.36,-.35],[-.25,-.35],[-.18,-.35],[.20,-.35],[.28,-.35],[.53,-.35],[.8,-.33],[1,-.38],[1,-1],[-1,-1]],carbon,.12);
+ polygon([[-1,-.38],[-.84,-.35],[-.63,-.33],[-.36,-.35],[-.25,-.35],[-.18,-.35],[.20,-.35],[.28,-.35],[.53,-.35],[.8,-.33],[1,-.38],[1,-.51],[.8,-.47],[.53,-.46],[.28,-.50],[.2,-.50],[-.18,-.50],[-.25,-.50],[-.63,-.46],[-.84,-.47],[-1,-.52]],dashTop,.135);
  polygon([[-1,-.54],[-.77,-.50],[-.45,-.51],[-.27,-.56],[-.18,-.48],[.20,-.48],[.36,-.57],[.70,-.52],[1,-.56],[1,-.59],[.70,-.55],[.36,-.60],[.20,-.51],[-.18,-.51],[-.27,-.59],[-.45,-.54],[-.77,-.53],[-1,-.57]],trim,.14);
  polygon([[-1,-.67],[-.62,-.63],[-.43,-.68],[-.40,-1],[-1,-1]],dashTexture,.16);
  polygon([[1,-.67],[.62,-.63],[.43,-.68],[.40,-1],[1,-1]],dashTexture,.16);
@@ -61,10 +67,11 @@ export function createCockpit(renderer){
  // Dynamic digital race cluster in an actual dashboard-mounted display.
  const gaugeCanvas=document.createElement('canvas');gaugeCanvas.width=640;gaugeCanvas.height=220;
  const ctx=gaugeCanvas.getContext('2d'),gaugeTex=new T.CanvasTexture(gaugeCanvas);gaugeTex.colorSpace=T.SRGBColorSpace;
- const cluster=new T.Group();cluster.position.set(.02,-.46,.23);scene.add(cluster);
+ const cluster=new T.Group();cluster.position.set(0,-.46,.23);scene.add(cluster);
+ const clusterHood=rect(.92,.345,0,.012,-.02,trim,cluster);
  const clusterFrame=rect(.87,.30,0,0,0,shadow,cluster);
  const clusterScreen=rect(.81,.245,0,0,.01,new T.MeshBasicMaterial({map:gaugeTex,toneMapped:false}),cluster);
- const wheel=new T.Group();wheel.position.set(.02,-.73,.62);scene.add(wheel);
+ const wheel=new T.Group();wheel.position.set(0,-.73,.62);scene.add(wheel);
  const rim=metal(0x19212b,.75),hub=metal(0x364455,.5);
  const ring=new T.Mesh(new T.TorusGeometry(.29,.045,12,56),rim);wheel.add(ring);
  const outer=new T.Mesh(new T.TorusGeometry(.29,.009,6,56),trim);outer.position.z=.039;wheel.add(outer);
@@ -89,9 +96,11 @@ export function createCockpit(renderer){
   return {...m,rt,screen};
  });
  rect(.024,.125,0,.837,.43,shadow);
- let active=false,mirrorIndex=0,mirrorTimer=0,angle=0,lastGauge='';
- function setAspect(aspect){
-  camera.left=-aspect;camera.right=aspect;camera.updateProjectionMatrix();layout.scale.x=aspect;
+ let active=false,mirrorIndex=0,mirrorTimer=0,angle=0,lastGauge='',driverSide='right',aspect=1.78;
+ function placeSeat(){const offset=driverSeatLayout(driverSide,aspect);cluster.position.x=offset.screenX;wheel.position.x=offset.screenX;}
+ function setDriverSide(side){driverSide=normalizeDriverSide(side);placeSeat();}
+ function setAspect(nextAspect){
+  aspect=nextAspect;camera.left=-aspect;camera.right=aspect;camera.updateProjectionMatrix();layout.scale.x=aspect;placeSeat();
   // Keep circular controls circles, even on ultrawide or portrait displays.
   cluster.scale.setScalar(Math.min(1,aspect/1.25));wheel.scale.copy(cluster.scale).multiplyScalar(.82);
  }
@@ -121,5 +130,5 @@ export function createCockpit(renderer){
   renderer.setRenderTarget(null);
  }
  function draw(){const previous=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=previous}
- return {setAspect,gauges,updateMirrors,draw,hide(){active=false},scene,camera,mirrors};
+ return {setAspect,setDriverSide,gauges,updateMirrors,draw,hide(){active=false},scene,camera,mirrors};
 }
