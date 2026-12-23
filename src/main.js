@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {LAPS,ROAD_HALF,clamp,wrap,ranking,lap,newCars,stepCar,aiDrive,resolveCollisions,trackLeftXZ,steeringInput} from './race.js';
 import './style.css';
+import {createCockpit} from './cockpit.js';
 const $=id=>document.getElementById(id), game=$('game');
 let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){$('error').hidden=false;$('error').textContent='此瀏覽器不支援 WebGL，請啟用硬體加速後重新載入。';throw e}
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setClearColor(0x061225);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.3;game.prepend(renderer.domElement);
@@ -48,6 +49,7 @@ const colors=[0x54d8e7,0xff5a5f,0xf5b73a,0x9d80ff,0xeff3f2,0x62db78];
 const tire=mat(0x111318), glass=mat(0x172d4b,.85,.18), wheelGeo=new T.CylinderGeometry(.43,.43,.36,12);
 function carModel(color){const g=new T.Group(),paint=mat(color,.55,.28);box(1.95,.55,4.25,paint,0,.68,0,g);box(1.88,.32,1.1,paint,0,.94,1.48,g);box(1.57,.62,1.9,glass,0,1.08,-.1,g);box(1.54,.16,1.55,paint,0,1.45,-.12,g);box(1.92,.28,.85,paint,0,.97,-1.54,g);box(2.02,.12,.42,paint,0,1.26,-1.84,g);for(let x of [-.69,.69]){box(.53,.17,.05,white,x,.88,2.15,g);box(.57,.19,.06,red,x,.88,-2.15,g)}box(1.38,.2,.09,mat(0x111927),0,.46,-2.15,g);for(let x of [-.97,.97])for(let z of [-1.31,1.31]){let w=new T.Mesh(wheelGeo,tire);w.rotation.z=Math.PI/2;w.position.set(x,.44,z);g.add(w)}const boost=box(.7,.11,.85,teal,0,.45,-2.48,g);boost.visible=false;g.userData.boost=boost;scene.add(g);return g}
 const models=colors.map(carModel);
+const cockpit=createCockpit(renderer);cockpit.setAspect(innerWidth/innerHeight);
 let cars=newCars(),mode='menu',countdown=3,time=0,goFlash=0,view=0,sound=true,keys=new Set(),last=performance.now(),camReady=false;
 const player=()=>cars[0];const fmt=t=>{const ms=Math.max(0,Math.floor(t*1000));return String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')};
 let audio,osc,gain,low;
@@ -68,9 +70,9 @@ function hud(){const p=player();const sorted=ranking(cars);$('pos').innerHTML=(s
 const target=new T.Vector3();
 function render(dt){for(const c of cars){let f=frame(c.distance),g=models[c.i];g.position.copy(f.p).addScaledVector(f.r,c.lateral);g.rotation.y=Math.atan2(f.t.x,f.t.z)+clamp(c.sideSpeed/Math.max(12,c.speed),-.45,.45)*(c.drift?1.8:.8);g.userData.boost.visible=c.i===0&&mode==='race'&&drive().boost&&pBoost()};const p=player(),f=frame(p.distance),origin=at(p.distance,p.lateral,.9);let pCam;
 if(mode==='menu'){const angle=performance.now()*.00012;pCam=origin.clone().add(new T.Vector3(Math.sin(angle)*12,5,Math.cos(angle)*12));target.copy(origin).add(new T.Vector3(0,.6,0))}
-else if(view===1){pCam=origin.clone().addScaledVector(f.t,1.1).add(new T.Vector3(0,.9,0));target.copy(at(p.distance+28,p.lateral,1.6))}
+else if(view===1){pCam=origin.clone().addScaledVector(f.t,.2).addScaledVector(f.r,-.34).add(new T.Vector3(0,1.04,0));target.copy(pCam).addScaledVector(f.t,28).add(new T.Vector3(0,-.65,0))}
 else if(view===2){pCam=origin.clone().addScaledVector(f.t,-20).add(new T.Vector3(0,13,0));target.copy(at(p.distance+19,0,.6))}
 else{pCam=origin.clone().addScaledVector(f.t,-8.8).add(new T.Vector3(0,3.4,0));target.copy(at(p.distance+20,p.lateral*.7,1))}
-if(!camReady){camera.position.copy(pCam);camReady=true}else camera.position.lerp(pCam,1-Math.exp(-dt*9));camera.lookAt(target);camera.fov+=(65+(mode==='race'&&drive().boost&&pBoost()?8:0)-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();models[0].visible=view!==1||mode==='menu';renderer.render(scene,camera)}
+if(!camReady){camera.position.copy(pCam);camReady=true}else camera.position.lerp(pCam,1-Math.exp(-dt*9));camera.lookAt(target);camera.fov+=(65+(mode==='race'&&drive().boost&&pBoost()?8:0)-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();const inside=view===1&&mode!=='menu';models[0].visible=!inside;game.classList.toggle('cockpit-view',inside);if(inside){cockpit.gauges(p,mode==='race'?drive().steer:0,dt);cockpit.updateMirrors(scene,origin.clone().add(new T.Vector3(0,-.9,0)),f.t,f.r,dt)}else cockpit.hide();renderer.render(scene,camera);if(inside)cockpit.draw()}
 function pBoost(){return player().boost>0}
-addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);render(dt);if(!$('hud').hidden)hud();updateAudio();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();cockpit.setAspect(camera.aspect)});function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);render(dt);if(!$('hud').hidden)hud();updateAudio();requestAnimationFrame(loop)}requestAnimationFrame(loop);
