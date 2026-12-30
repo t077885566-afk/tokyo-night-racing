@@ -1,5 +1,5 @@
 {
- "version": "1.4.1",
+ "version": "1.4.2",
  "source": "Phase4A2a",
  "files": {
   "equipment.glb": {
@@ -13,9 +13,9 @@
    "triangles": 16604
   },
   "akari.glb": {
-   "bytes": 647228,
-   "sha256": "df5d12cef6fd7ad09ba5d23f01b12b5b08c9a1d36b66a7555ad6bc75a49a608e",
-   "triangles": 44438
+   "bytes": 615432,
+   "sha256": "213b26cfcfdb0f9b650abfcf8374a5969baf488c6529033ffbb3599de41ab7d7",
+   "triangles": 56438
   },
   "structure.glb": {
    "bytes": 945052,

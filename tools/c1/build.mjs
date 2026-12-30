@@ -18,7 +18,7 @@ for(const d of [out,data,join(data,'nav'),join(data,'provenance')])mkdirSync(d,{
 await MeshoptEncoder.ready;await MeshoptDecoder.ready
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder})
 const json=f=>JSON.parse(readFileSync(join(src,f),'utf8').replace(/^\uFEFF/,''))
-const zones=json('zones.json'),manifest={version:'1.4.1',source:'Phase4A2a',files:{},zones:{}}
+const zones=json('zones.json'),manifest={version:'1.4.2',source:'Phase4A2a',files:{'akari.glb':JSON.parse(readFileSync(join(out,'manifest.json'))).files['akari.glb']},zones:{}}
 const list=doc=>doc.getRoot().listNodes().filter(n=>n.getMesh())
 const triangles=doc=>doc.getRoot().listMeshes().flatMap(m=>m.listPrimitives()).reduce((s,p)=>s+(p.getIndices()?.getCount()??p.getAttribute('POSITION').getCount())/3,0)
 async function write(doc,name){
@@ -83,7 +83,8 @@ async function plain(from,to,textures){
  // Lossless: pivots and centimetre-high road markings must not move.
  await write(doc,to)
 }
-await Promise.all([plain('Akari.glb','akari.glb'),plain('Aligned.glb','tower.glb'),plain('Bayside.glb','bayside.glb',true),plain('structure.glb','structure.glb'),plain('Equipment.glb','equipment.glb')])
+// The car is built separately: tools/car/build.py, then tools/car/pack.mjs.
+await Promise.all([plain('Aligned.glb','tower.glb'),plain('Bayside.glb','bayside.glb',true),plain('structure.glb','structure.glb'),plain('Equipment.glb','equipment.glb')])
 for(const n of list(await io.read(join(src,'structure.glb')))){const p=n.getMesh().listPrimitives()[0];structure.push([p.getAttribute('POSITION').getArray(),p.getIndices().getArray()])}
 await Promise.all(Object.keys(zones).map(zone))
 for(const f of ['course.json','access.json']){const b=readFileSync(join(src,f));writeFileSync(join(out,f),b);manifest.files[f]={bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')}}
