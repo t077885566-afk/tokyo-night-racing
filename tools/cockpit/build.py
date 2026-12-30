@@ -124,7 +124,7 @@ def cut(name,mat,keep,xf=None):
     bpy.context.view_layer.objects.active=n;bpy.ops.object.shade_smooth_by_angle(angle=math.radians(30));n.data.materials.clear();n.data.materials.append(MAT[mat]);n['g']='Shell';n['m']=mat
     n.data.polygons.foreach_set('material_index',[0]*len(n.data.polygons));project(n);parts.append(n);print('## cut',name,len(me.polygons));return n
 MIR=lambda c:abs(c.x)>.80 and -.72<c.y<-.49 and .80<c.z<.96 # door mirror and its stalks
-top=lambda c,n:not MIR(c) and (n.z>.10 and c.z>.30 and c.y<-1.16-.16*(1-min(1,abs(c.x)/.7)**2) or abs(c.x)>.745 and -1.3<c.y<.75 and c.z>.50 and n.z>-.3)
+top=lambda c,n:not MIR(c) and (n.z>.10 and c.z>.30 and c.y<-1.16-.16*(1-min(1,abs(c.x)/.7)**2) or abs(c.x)>.60 and -1.35<c.y<-.76 and n.z>.10 and c.z>.45 or abs(c.x)>.745 and -1.3<c.y<.75 and c.z>.50 and n.z>-.3)
 cut('Lacquer','Paint',top);cut('Black','Black',lambda c,n:top(c,n) and c.z>.45)
 def swell(v): # door mirrors 1.25x about their stalk so they stay readable
     b=Vector((math.copysign(.86,v.x),-.60,.84));return b+(v-b)*1.25
@@ -282,7 +282,7 @@ bz=[(-1,-.055),(-1.02,.02),(-.90,.062),(-.55,.080),(0,.085),(.55,.080),(.90,.062
 hood=lambda w,y,dz,k=1:[(q*w,y+.115,.752+z*k+dz) for q,z in bz]
 loft('hood',[hood(.120,-.66,.0,.7),hood(.150,-.60,.004,.92),hood(.163,-.52,.004),hood(.166,-.455,.004),hood(.163,-.448,.003),hood(.156,-.450,-.001,.95),hood(.150,-.50,-.005,.90),hood(.146,-.535,-.007,.86)],'Suede',G,sub=1)
 seam([Vector(p)+Vector((0,.004,.003)) for p in hood(.165,-.47,.003)[1:-1]],G)
-add('pit',[(-.15,-.418,.682),(.15,-.418,.682),(.15,-.430,.827),(-.15,-.430,.827)],[(0,1,2,3)],'Black',G)
+add('pit',[(-.146,-.418,.682),(.146,-.418,.682),(.128,-.430,.806),(-.128,-.430,.806)],[(0,1,2,3)],'Black',G)
 panel('Cluster',(0,-.410,.7485),.272,.112,.22,'Screen',G,r=.02)
 box((0,-.395,.674),(.30,.10,.03),'Plastic',G,bevel=.006);shift=LOW
 TILT=.36;W=Vector((0,-.235,.705));N=Vector((0,math.cos(TILT),math.sin(TILT))) # wheel centre and axis towards the driver

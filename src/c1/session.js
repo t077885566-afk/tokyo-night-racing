@@ -9,31 +9,34 @@ import {Sectors} from './stream.js'
 import {street,V} from './street.js'
 import {createLook} from './look.js'
 import {plant} from './facade.js'
+import {createCabin,EYE} from './cabin.js'
 import {wrongWay} from '../gearbox.js'
 export const QUALITY=['low','medium','high']
 const COLORS=[0xcb122b,0x2985ff,0xffc725,0x16c496,0xb96afb,0xededeb]
 // Body of each grid slot; slot 0 is the player.
 const BODIES=['akari','rival-gt','rival-flat','rival-drop','rival-gt','rival-drop'],CARS=[...new Set(BODIES)]
+const SUN=new T.Vector3(-64,82,37)
 const frame=()=>new Promise(r=>setTimeout(r,0))
 /** Everything the Tokyo C1 circuit owns. Creating it downloads, builds and
  * pre-compiles the scene; dispose() releases every GPU resource again. */
-export async function createC1(renderer,{quality='medium',night=true,mobile=false,signal,progress=()=>{},rearTarget=null}={}){
+export async function createC1(renderer,{quality='medium',night=true,mobile=false,signal,progress=()=>{},mirrors=null}={}){
  const marks=[],mark=(event,start,extra)=>marks.push({event,at:Math.round(start),ms:+(performance.now()-start).toFixed(1),...extra})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.08,1800),level=QUALITY.indexOf(quality)
  const saved={exposure:renderer.toneMappingExposure,shadows:renderer.shadowMap.enabled,type:renderer.shadowMap.type}
- let disposed=false,look,sectors,road
+ let disposed=false,look,sectors,road,cabin
+ const rearTarget=mirrors?.[0].rt??null
  const releaseTree=root=>{scene.remove(root);root.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();for(const m of [o.material].flat())if(!look?.isShared(m)){for(const v of Object.values(m))if(v?.isTexture){v.dispose();v.source?.data?.close?.()}m.dispose()}})}
  function dispose(){
   if(disposed)return;disposed=true
   for(const id of [...sectors?.cache.keys()??[]])sectors.unload(id)
   for(const o of [...scene.children])if(o!==road?.group)releaseTree(o)
-  road?.dispose();look?.dispose();scene.clear()
+  road?.dispose();look?.dispose();cabin?.dispose();scene.clear()
   Object.assign(renderer.shadowMap,{enabled:saved.shadows,type:saved.type});renderer.toneMappingExposure=saved.exposure;renderer.renderLists.dispose()
  }
  try{
  const assets=await openAssets(GAME_VERSION,signal),{manifest}=assets
  const first=mobile?['city']:['city','53393588','53393598']
- const names=['course.json','access.json',...CARS.map(n=>n+'.glb'),'tower.glb','bayside.glb','structure.glb','equipment.glb',...first.flatMap(z=>['zone_'+z+'.glb','kit_'+z+'.bin','trees_'+z+'.bin'])]
+ const names=['course.json','access.json','cockpit.glb',...CARS.map(n=>n+'.glb'),'tower.glb','bayside.glb','structure.glb','equipment.glb',...first.flatMap(z=>['zone_'+z+'.glb','kit_'+z+'.bin','trees_'+z+'.bin'])]
  const total=names.reduce((s,n)=>s+manifest.files[n].bytes,0),got=new Map()
  const track=n=>v=>{got.set(n,v);progress(.8*[...got.values()].reduce((a,b)=>a+b,0)/total,'下載場景')}
  const [course,access]=await Promise.all(['course.json','access.json'].map(n=>assets.json(n,track(n))))
@@ -63,11 +66,12 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  let ready=false
  const bodies={}
  sectors=new Sectors(manifest.zones,openZone,root=>{for(let i=reveal.length;i--;)if(!reveal[i].parent||root.getObjectById(reveal[i].id))reveal.splice(i,1);releaseTree(root)})
- const [tower,bayside,structure,equipment]=await Promise.all([...['tower','bayside','structure','equipment'].map(n=>assets.model(n+'.glb',track(n+'.glb'))),sectors.preload(first),...CARS.map(async n=>{bodies[n]=await assets.model(n+'.glb',track(n+'.glb'))})])
+ const [tower,bayside,structure,equipment]=await Promise.all([...['tower','bayside','structure','equipment'].map(n=>assets.model(n+'.glb',track(n+'.glb'))),sectors.preload(first),assets.model('cockpit.glb',track('cockpit.glb')).then(m=>{bodies.cockpit=m}),...CARS.map(async n=>{bodies[n]=await assets.model(n+'.glb',track(n+'.glb'))})])
  if(signal?.aborted)throw new DOMException('aborted','AbortError')
  if(sectors.error)throw Error('分區 '+sectors.error+' 載入失敗')
  look.tower(tower);look.bayside(bayside);gate.bind(bayside);scene.add(tower,bayside,structure,equipment)
  const models=COLORS.map((c,i)=>look.car(bodies[BODIES[i]],c,BODIES[i]));scene.add(...models.map(m=>m.body))
+ if(mirrors)cabin=createCabin(bodies.cockpit,mirrors,COLORS[0])
  const lights=Array.from({length:[1,2,4][level]},()=>new T.PointLight(0xffcc83,0,27,1.65)),beam=new T.SpotLight(0xf2fbff,0,58,.42,.7,1.35);scene.add(...lights,beam,beam.target)
  bayside.traverse(o=>{if(!o.isMesh)return;if(/Louvers|Bolts|Edge_studs/.test(o.name))o.visible=level>0;for(const k of ['map','normalMap','roughnessMap'])if(o.material[k])o.material[k].anisotropy=[1,4,8][level]})
  const lamps=[...road.lamps]
@@ -87,9 +91,10 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  // finish after the race has begun; mirrors stay dark until then (see mirrorsReady).
  progress(.82,'編譯材質');let mirrorsReady=!rearTarget
  const link=target=>Promise.all([!night,night].map(n=>{theme(n);renderer.setRenderTarget(target);const c=renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);return c}))
- await link(null);mark('link',t)
+ if(cabin){cabin.scene.environment=scene.environment;cabin.resize(innerWidth/innerHeight)}
+ await Promise.all([link(null),cabin&&renderer.compileAsync(cabin.scene,cabin.camera)]);mark('link',t)
  if(signal?.aborted)throw new DOMException('aborted','AbortError')
- for(const [i,n] of [!night,night].entries()){const d=performance.now();progress(.92+.04*i,'上傳貼圖');theme(n);renderer.render(scene,camera);await frame();mark('first draw',d)}
+ for(const [i,n] of [!night,night].entries()){const d=performance.now();progress(.92+.04*i,'上傳貼圖');theme(n);renderer.render(scene,camera);cabin?.draw(renderer,scene,n,64,0,SUN);await frame();mark('first draw',d)}
  if(rearTarget){link(rearTarget).then(()=>{mirrorsReady=true},()=>{});theme(night)}
  for(const [g,n] of counts)g.instanceCount=n
  for(const o of hidden)o.visible=false;for(const o of culled)o.frustumCulled=true
@@ -102,7 +107,8 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  }
  pose()
  return {
-  scene,camera,marks,sectors,gate,COLORS,course,pos,front,left,
+  scene,camera,marks,sectors,gate,COLORS,course,pos,front,left,cabin,
+  drawCabin(){cabin.draw(renderer,scene,dark,camera.fov,Math.atan2(forward.x,forward.z),SUN)},
   get race(){return race},get cars(){return race.cars},get length(){return race.L},get mode(){return mode},get night(){return dark},
   get onLink(){return race.road==='LINK'},get nearRamp(){return !!race.nearRamp},get mirrorsReady(){return mirrorsReady},
   start(next){
@@ -130,7 +136,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
     m.body.position.set(c.x,c.z+.045,-c.y);const a=race.at(c.distance+2,c.lateral);m.body.lookAt(a.x,a.z+.045,-a.y);m.update(c,dt,false)
    }
    if(orbit!==null){camera.position.set(pos.x+Math.sin(orbit)*7.5,pos.y+2.4,pos.z+Math.cos(orbit)*7.5);camera.lookAt(pos.x,pos.y+.7,pos.z);snap=true}
-   else if(kind==='cockpit'){camera.position.copy(pos).addScaledVector(front,.15).addScaledVector(left,seat);camera.position.y+=1.06;aim.copy(camera.position).addScaledVector(front,28);aim.y-=.65;camera.lookAt(aim);snap=true}
+   else if(kind==='cockpit'){camera.position.copy(pos).addScaledVector(front,-EYE.back).addScaledVector(left,seat);camera.position.y+=EYE.height;aim.copy(camera.position).addScaledVector(front,28);aim.y-=.65;camera.lookAt(aim);snap=true}
    else if(kind==='hood'){camera.position.copy(pos).addScaledVector(front,.72);camera.position.y+=1.12;aim.copy(camera.position).addScaledVector(front,28);aim.y-=1.6;camera.lookAt(aim);snap=true}
    else{
     high=kind==='high';dest.copy(pos).addScaledVector(front,high?-18:-6.9);dest.y+=high?13:2.28;aim.copy(pos).addScaledVector(front,high?20:16);aim.y+=high?1:.93
@@ -149,7 +155,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
    for(const e of sectors.cache.values())if(e.visible)for(const o of e.obj?.children??[])if(o.name==='PlantRoot')o.userData.lod(camera.position,...reach)
    look.tick(pos,camera)
   },
-  resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()},
+  resize(){cabin?.resize(innerWidth/innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()},
   dispose
  }
  }catch(e){dispose();throw e}

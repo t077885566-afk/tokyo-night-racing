@@ -1,5 +1,5 @@
 {
- "version": "1.4.3",
+ "version": "1.4.4",
  "source": "Phase4A2a",
  "files": {
   "equipment.glb": {
@@ -139,6 +139,11 @@
    "bytes": 562872,
    "sha256": "a01096def468835a1b1dc77ced29b821e6fa3e6f6f0a26a5e4aa298ec9f1d36b",
    "triangles": 53464
+  },
+  "cockpit.glb": {
+   "bytes": 1046848,
+   "sha256": "8f3061fe490dda5fd641b433973f221d96a9d71bb15acb9029669d14ac27e034",
+   "triangles": 70470
   }
  },
  "zones": {
