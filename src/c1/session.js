@@ -8,6 +8,7 @@ import {roam} from './roam.js'
 import {Sectors} from './stream.js'
 import {street,V} from './street.js'
 import {createLook} from './look.js'
+import {plant} from './facade.js'
 import {wrongWay} from '../gearbox.js'
 export const QUALITY=['low','medium','high']
 const COLORS=[0xcb122b,0x2985ff,0xffc725,0x16c496,0xb96afb,0xededeb]
@@ -30,12 +31,12 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  try{
  const assets=await openAssets(GAME_VERSION,signal),{manifest}=assets
  const first=mobile?['city']:['city','53393588','53393598']
- const names=['course.json','access.json','akari.glb','tower.glb','bayside.glb','structure.glb','equipment.glb',...first.map(z=>'zone_'+z+'.glb')]
+ const names=['course.json','access.json','akari.glb','tower.glb','bayside.glb','structure.glb','equipment.glb',...first.flatMap(z=>['zone_'+z+'.glb','kit_'+z+'.bin'])]
  const total=names.reduce((s,n)=>s+manifest.files[n].bytes,0),got=new Map()
  const track=n=>v=>{got.set(n,v);progress(.8*[...got.values()].reduce((a,b)=>a+b,0)/total,'下載場景')}
  const [course,access]=await Promise.all(['course.json','access.json'].map(n=>assets.json(n,track(n))))
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- look=createLook(scene,renderer)
+ look=createLook(scene,renderer,level)
  const gate=new RampGate(course,access,{proof:manifest.rampProof})
  const grid=competition(course)
  road=street(grid.view,'inner',0,grid.view.rows.length-1);scene.add(road.group)
@@ -43,12 +44,13 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
   const a=grid.at(j*.55,(i-9.5)*.54),m=new T.Mesh(new T.BoxGeometry(.54,.018,.56),new T.MeshBasicMaterial({color:(i+j)%2?0x111620:0xf7faf4}))
   m.position.set(a.x,a.z+.078,-a.y);m.rotation.y=a.yaw+Math.PI/2;scene.add(m)
  }
- const reveal=[]
+ const reveal=[],reach=[[70,200],[130,360],[220,520]][mobile?0:level]
  async function openZone(id){
-  const start=performance.now(),root=await assets.model('zone_'+id+'.glb',first.includes(id)&&!ready?track('zone_'+id+'.glb'):undefined)
+  const start=performance.now(),watch=n=>first.includes(id)&&!ready?track(n):undefined
+  const [root,kit]=await Promise.all([assets.model('zone_'+id+'.glb',watch('zone_'+id+'.glb')),assets.bytes('kit_'+id+'.bin',watch('kit_'+id+'.bin'))])
   mark('parse',start,{id});const t=performance.now()
   if(disposed){releaseTree(root);throw Error('closed')}
-  look.zone(root)
+  look.zone(root);const boxes=plant(kit,look.plant);root.add(boxes);if(ready)boxes.userData.lod(camera.position,...reach)
   if(ready){
    // Upload one mesh per frame so that a zone never lands in a single frame.
    root.traverse(o=>{if(o.isMesh){o.visible=false;reveal.push(o)}})
@@ -130,6 +132,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
     camera.position.lerp(dest,snap?1:1-Math.exp(-10*dt));camera.quaternion.slerp(rig.quaternion,snap?1:1-Math.exp(-12*dt));snap=false
    }
    const fov=kind==='cockpit'?64:(kind==='hood'?66:high?63:60)+Math.min(9,Math.abs(p.speed)*.215);camera.fov+=(fov-camera.fov)*(kind===shown?1-Math.exp(-4*dt):1);shown=kind;camera.updateProjectionMatrix()
+   if(this.eye){const {at,to,fov:f}=this.eye;camera.position.set(...at);camera.lookAt(...to);camera.fov=f||55;camera.updateProjectionMatrix();snap=true} // fixed viewpoint for comparisons (?debug)
    beam.position.copy(pos).addScaledVector(front,2.15);beam.position.y+=.6;beam.target.position.copy(pos).addScaledVector(front,13)
    // Nearest lamps carry the few real lights.
    const best=lights.map(()=>[Infinity,null])
@@ -137,6 +140,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
    const row=p.i-14;lights.forEach((l,i)=>{const b=best[i][1];l.position.copy(b);l.position.y-=1.1;l.color.setHex(row>=1328&&row<=1372?0xbce6ff:0xffcc83);l.intensity=b.y-p.z<6?(dark?19:6):(dark?155:0)})
    bayside.visible=Math.hypot(p.x-952,p.y+270)<900
    sectors.update(p,mobile,level===2);const next=reveal.shift();if(next)next.visible=true
+   for(const e of sectors.cache.values())if(e.visible)e.obj?.children.find(o=>o.name==='PlantRoot')?.userData.lod(camera.position,...reach)
    look.tick(pos,camera)
   },
   resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()},

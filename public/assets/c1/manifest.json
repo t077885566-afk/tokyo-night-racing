@@ -12,15 +12,15 @@
    "sha256": "df5d12cef6fd7ad09ba5d23f01b12b5b08c9a1d36b66a7555ad6bc75a49a608e",
    "triangles": 44438
   },
-  "structure.glb": {
-   "bytes": 945052,
-   "sha256": "fa37b7f82d93276f9a44a8047129f82dd23a9c540a170389395b65be389b09ba",
-   "triangles": 28582
-  },
   "tower.glb": {
    "bytes": 605936,
    "sha256": "0d239f2577110cfae903d7aa4ca5fbad500b14cb374a2776c91edc5b0b39a257",
    "triangles": 16604
+  },
+  "structure.glb": {
+   "bytes": 945052,
+   "sha256": "fa37b7f82d93276f9a44a8047129f82dd23a9c540a170389395b65be389b09ba",
+   "triangles": 28582
   },
   "bayside.glb": {
    "bytes": 4326896,
@@ -28,34 +28,64 @@
    "triangles": 47184
   },
   "zone_53393588.glb": {
-   "bytes": 1988404,
-   "sha256": "35f79548f53f2e76f1051d0bd6fa744722ae9d36b5578a87b5bdc81614b52c9d",
+   "bytes": 2488576,
+   "sha256": "7e41039ca6c0b4d3940c8401ba14a52ee9e4069ca95ca9812cf1b37cfa95d186",
    "triangles": 120755
   },
-  "zone_53393598.glb": {
-   "bytes": 2551304,
-   "sha256": "5fb16de1e1cfdacf64f44dfca53b4dce1bf5575b2bfcf1d47e3d9eb27e8270c1",
-   "triangles": 183538
+  "kit_53393588.bin": {
+   "bytes": 230572,
+   "sha256": "aefc507ca5462015bcac35161863804b3db1392bf98b57b67ea4a7f2c8dccfd0",
+   "boxes": 11439
   },
   "zone_53393691.glb": {
-   "bytes": 1664720,
-   "sha256": "3a34d6c8687f3261b17b62a64b8bae618901d57272c8586b5df39e0d7f6a4c0b",
+   "bytes": 1991156,
+   "sha256": "d36e3716ba00bd9edbef97cd644738b9e888a8e99b95ed3ec76cb8731ec08136",
    "triangles": 102950
   },
-  "zone_53394508.glb": {
-   "bytes": 2872208,
-   "sha256": "9302e6570e19ae1ae6527ccefd404b32a8b44f4c2b853a4c85af39ed78e1e17f",
-   "triangles": 218036
+  "kit_53393691.bin": {
+   "bytes": 8,
+   "sha256": "7d424dd89bf7e10fcd1d8cdd6a1419daea7db77bb9d480ceae1752b86ee21684",
+   "boxes": 0
+  },
+  "zone_53393598.glb": {
+   "bytes": 3317344,
+   "sha256": "d1cd882a0a3c466fbfab394004afda25bfdd785790dd2c999f2e9377e348a304",
+   "triangles": 183538
+  },
+  "kit_53393598.bin": {
+   "bytes": 88604,
+   "sha256": "58effa42e155b73a4bdb56d43bb00be5b0bff0076617df1e240c662890c2a71c",
+   "boxes": 4343
   },
   "zone_53394509.glb": {
-   "bytes": 1918860,
-   "sha256": "405099476545d488c081b577397ec163223dcc6b7b31bc10258dfd461e8e5f46",
+   "bytes": 2346672,
+   "sha256": "977e0acac3f79986bcbbe81a1334dff59aab436928438ada69829b26367720cd",
    "triangles": 117984
   },
+  "kit_53394509.bin": {
+   "bytes": 8,
+   "sha256": "7d424dd89bf7e10fcd1d8cdd6a1419daea7db77bb9d480ceae1752b86ee21684",
+   "boxes": 0
+  },
+  "zone_53394508.glb": {
+   "bytes": 3816116,
+   "sha256": "fdced87cd881137759376f3716ef45a13bd10976ea5b4908c8ab9032fbeb7d9d",
+   "triangles": 218036
+  },
+  "kit_53394508.bin": {
+   "bytes": 8,
+   "sha256": "7d424dd89bf7e10fcd1d8cdd6a1419daea7db77bb9d480ceae1752b86ee21684",
+   "boxes": 0
+  },
   "zone_city.glb": {
-   "bytes": 8065288,
-   "sha256": "7fd55c886a6dd8b4f6972dd2c5be279d2c9431de5a243c7e82f6c300f5346a41",
+   "bytes": 10321984,
+   "sha256": "4492cace9a2b00dd4ccf9dcd9bf3579487c0e610ad248c3256b72501d1ddab76",
    "triangles": 564100
+  },
+  "kit_city.bin": {
+   "bytes": 1282680,
+   "sha256": "957c3154f96020ff27ef080f638e4bd0260217a7c518fb92c876422410116eaf",
+   "boxes": 63481
   },
   "course.json": {
    "bytes": 240123,

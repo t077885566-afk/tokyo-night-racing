@@ -8,6 +8,8 @@
 | 類別 | 性質 | 紀錄 |
 |---|---|---|
 | 建築、地形、橋梁、道路面 | PLATEAU 加工 | `data/c1/provenance/sources.json` |
+| 建築用途、樓層數、牆與屋頂平均色 | PLATEAU 屬性與外觀貼圖統計，未散布原始貼圖 | `data/c1/provenance/facades.json` |
+| 立面圖樣、屋頂設備、陽台、無字招牌 | 本專案程式產生，非實測 | `src/c1/facade.js`、`tools/c1/city.mjs` |
 | 缺地形處的道路高程（172 筆） | 推估 | `data/c1/provenance/Synthetic.csv` |
 | 小型地形缺口 | 推估 | `data/c1/provenance/small-rings.json` |
 | 競速路線、串接段、建築局部修剪、斑馬線位置 | 遊戲設計 | `course.json` 的 segments、`GameDesigned.json`、`synthetic.json` |
