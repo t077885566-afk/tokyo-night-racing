@@ -80,7 +80,7 @@ dist/ 為靜態網站輸出，使用相對路徑。可以將 dist/ 放在經授�
 - src/c1/：東京 C1 的物理、匝道、自由行駛、分區載入、外觀與生命週期，選擇 C1 時才載入。
 - public/assets/c1/：最佳化 GLB、路線與 manifest（大小、SHA-256、分區範圍）。
 - data/c1/：道路／車道圖等 NPC 導航資料與來源標記，不部署、執行期不下載。
-- tools/c1：由本機資料重建資產（獨立 package，遊玩與建置不需要）。先執行 `node survey.mjs <工作資料夾> <各分區 bldg GML>` 取得用途、樓層與牆色，再執行 `node build.mjs <Phase4A2a 資料夾> <工作資料夾>`。
+- tools/c1：由本機資料重建資產（獨立 package，遊玩與建置不需要）。先執行 `node survey.mjs <工作資料夾> <各分區 bldg GML>` 取得用途、樓層與牆色，以 `node streets.mjs <工作資料夾> <udx 資料夾> <分區…>` 取得道路面、設施與植栽，再執行 `node build.mjs <Phase4A2a 資料夾> <工作資料夾>`。
 - tools/browser/views.mjs：固定視角截圖，用於美術前後比較。
 - tools/browser/：以 Edge／Chrome 執行的瀏覽器回歸與 1080p 三圈量測，見 [效能紀錄](docs/PERFORMANCE.md)。
 - scripts/offline.mjs：自包含離線版打包。

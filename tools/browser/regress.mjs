@@ -60,7 +60,7 @@ await Promise.all([
   const gear=()=>t.text('gear'),wrong=()=>t.evaluate(`!document.getElementById('wrong-way').hidden`)
   for(const id of ['c1','bay']){
    await t.click(`input[value=${id}]`);await t.race();await t.key('down','KeyW');await t.until(`+document.getElementById('speed').textContent>50`,10000,50);t.check(await gear()==='D',id+' D');await t.key('up','KeyW')
-   await t.key('down','KeyS');await t.until(`document.getElementById('gear').textContent==='R'`,15000,20);await t.until(`+document.getElementById('speed').textContent>=24`,8000,50);t.check(await speed(t.text)<=25,id+' reverse limit')
+   await t.key('down','KeyS');await t.until(`document.getElementById('gear').textContent==='R'`,15000,20);await t.until(`+document.getElementById('speed').textContent>=24`,15000,50) /* starting traffic behind can block the car for up to 9 s */;t.check(await speed(t.text)<=25,id+' reverse limit')
    await t.until(`!document.getElementById('wrong-way').hidden`,8000,50);await t.shot(id+'-low')
    for(const v of ['high','cockpit','hood']){await t.press('KeyC');await sleep(700);await t.shot(id+'-'+v)}await t.press('KeyC')
    t.check((await t.text('lap')).startsWith('1'),id+' lap');await t.key('up','KeyS')

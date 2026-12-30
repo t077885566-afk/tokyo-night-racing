@@ -59,7 +59,7 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
    if(inside){
     cockpit.gauges(p,d.steer||0,dt)
     const auto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false
-    cockpit.updateMirrors(session.scene,session.pos,forward(),session.left,dt);renderer.shadowMap.autoUpdate=auto
+    if(session.mirrorsReady)cockpit.updateMirrors(session.scene,session.pos,forward(),session.left,dt);renderer.shadowMap.autoUpdate=auto
    }else cockpit.hide()
    renderer.render(session.scene,session.camera);if(inside)cockpit.draw()
   },

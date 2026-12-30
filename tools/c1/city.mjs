@@ -3,7 +3,7 @@
 import {matcher} from './match.mjs'
 // Facade layers; the drawing for each is in src/c1/facade.js.
 export const L={blind:0,punched:1,ribbon:2,curtain:3,balcony:4,corridor:5,house:6,commercial:7,hotel:8,institution:9,warehouse:10,shop:11,lobby:12,entry:13,flat:14,pitched:15}
-export const K={paint:0,ac:1,metal:2,sign:3,rail:4,tank:5}
+export const K={paint:0,ac:1,metal:2,sign:3,rail:4,tank:5,lamp:6,signal:7,vending:8}
 const HOME=[411,412,413,414,415],hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>15;h=Math.imul(h,2246822507);return (h^h>>>13)>>>0}
 const random=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),pick=(r,a)=>a[Math.floor(r()*a.length)]

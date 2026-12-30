@@ -1,6 +1,7 @@
 // Sky, light, facade and car materials of the accepted Phase4A2a look.
 import * as T from 'three'
 import {facadeMaterial,plantMaterial} from './facade.js'
+import {groundMaterial,paintMaterial,waterMaterial,bankMaterial,treeMaterial,treeGeometry,releaseGrain} from './ground.js'
 const vec=(...a)=>new T.Vector3(...a)
 export function createLook(scene,renderer,level=1){
  const iron=new Set(),glow=new Set(),owned=[],keep=x=>(owned.push(x),x)
@@ -35,13 +36,15 @@ export function createLook(scene,renderer,level=1){
  }`})))
  sky.frustumCulled=false;scene.add(sky)
  function texture(c){const t=keep(new T.CanvasTexture(c));t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
- const facade=keep(facadeMaterial(level===2?1024:512,[1,4,8][level])),kit=keep(plantMaterial(facade.night)),shared=new Set([facade.material,kit])
+ const facade=keep(facadeMaterial(level===2?1024:512,[1,4,8][level])),kit=keep(plantMaterial(facade.night)),water=waterMaterial(),paint=keep(paintMaterial(facade.night)),bank=keep(bankMaterial()),leaves=keep(treeMaterial(facade.night)),crown=keep(treeGeometry([14,22,28][level])),swap={Paint:paint,Water:keep(water.material),Bank:bank},shared=new Set([facade.material,kit,paint,water.material,bank,leaves])
  const plateMap=(()=>{const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle='#eeeeea';x.fillRect(0,0,512,256);x.fillStyle='#163428';x.textAlign='center';x.font='bold 64px sans-serif';x.fillText('品川  330',256,78);x.font='bold 145px monospace';x.fillText('41-95',256,220);return texture(c)})()
  const shadowMap=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,14,64,64,64);g.addColorStop(0,'rgba(0,0,0,.88)');g.addColorStop(.62,'rgba(0,0,0,.64)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return keep(new T.CanvasTexture(c))})()
  function zone(root){
   root.traverse(o=>{
    if(!o.isMesh)return
    if(o.name.startsWith('bldg')){o.material.dispose();o.material=facade.material;o.receiveShadow=true}
+   else if(o.name.startsWith('Ground')){const old=o.material;o.material=groundMaterial(old.map,facade.night);old.dispose();o.receiveShadow=true;o.renderOrder=2}
+   else if(swap[o.name.split('_')[0]]){o.material.dispose();o.material=swap[o.name.split('_')[0]];o.receiveShadow=true;o.renderOrder=3}
    else if(o.name.startsWith('tran'))o.material.color.setHex(0x53657a)
    else if(o.name.startsWith('brid'))o.material.color.setHex(0x82939e)
   })
@@ -110,7 +113,7 @@ export function createLook(scene,renderer,level=1){
   for(const m of iron)m.emissiveIntensity=n?2.4:0
   for(const m of glow)m.emissiveIntensity=m.userData.base*(n?1.45:.42)
  }
- return {zone,plant:kit,bayside,tower,car,theme,isShared:m=>shared.has(m),
-  tick(p,cam){sky.position.copy(cam.position);sun.target.position.copy(p);sun.position.copy(p).add(vec(-64,82,37))},
-  dispose(){sun.shadow.map?.dispose();for(const x of owned)x.dispose()}}
+ return {zone,plant:kit,leaves,crown,bayside,tower,car,theme,isShared:m=>shared.has(m),
+  tick(p,cam){water.time.value=performance.now()/1000%3600;sky.position.copy(cam.position);sun.target.position.copy(p);sun.position.copy(p).add(vec(-64,82,37))},
+  dispose(){releaseGrain();sun.shadow.map?.dispose();for(const x of owned)x.dispose()}}
 }

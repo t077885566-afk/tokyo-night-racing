@@ -214,5 +214,85 @@
    "9": 150213,
    "10": 5632
   }
+ },
+ "ground_53393691": {
+  "kerbs": 0,
+  "crossings": 59,
+  "signals": 0,
+  "lamps": 0,
+  "trees": 0,
+  "parkTrees": 0,
+  "poles": 0,
+  "rails": 0,
+  "vending": 0,
+  "lifted": 49,
+  "water": 230269
+ },
+ "ground_53393588": {
+  "kerbs": 683,
+  "crossings": 22,
+  "signals": 36,
+  "lamps": 31,
+  "trees": 44,
+  "parkTrees": 253,
+  "poles": 85,
+  "rails": 41,
+  "vending": 2,
+  "lifted": 56,
+  "water": 14915
+ },
+ "ground_53394509": {
+  "kerbs": 0,
+  "crossings": 87,
+  "signals": 0,
+  "lamps": 0,
+  "trees": 0,
+  "parkTrees": 0,
+  "poles": 0,
+  "rails": 0,
+  "vending": 0,
+  "lifted": 41,
+  "water": 1587,
+  "surveyed": 3
+ },
+ "ground_53393598": {
+  "kerbs": 672,
+  "crossings": 84,
+  "signals": 20,
+  "lamps": 37,
+  "trees": 47,
+  "parkTrees": 362,
+  "poles": 19,
+  "rails": 66,
+  "vending": 1,
+  "lifted": 57,
+  "water": 3095
+ },
+ "ground_53394508": {
+  "kerbs": 0,
+  "crossings": 78,
+  "signals": 0,
+  "lamps": 0,
+  "trees": 0,
+  "parkTrees": 0,
+  "poles": 0,
+  "rails": 0,
+  "vending": 0,
+  "lifted": 57,
+  "water": 3636
+ },
+ "ground_city": {
+  "kerbs": 9902,
+  "crossings": 560,
+  "signals": 443,
+  "lamps": 558,
+  "trees": 1028,
+  "parkTrees": 6061,
+  "poles": 603,
+  "rails": 1675,
+  "vending": 51,
+  "lifted": 140,
+  "water": 182423,
+  "surveyed": 147
  }
 }

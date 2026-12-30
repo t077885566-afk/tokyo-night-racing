@@ -31,7 +31,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  try{
  const assets=await openAssets(GAME_VERSION,signal),{manifest}=assets
  const first=mobile?['city']:['city','53393588','53393598']
- const names=['course.json','access.json','akari.glb','tower.glb','bayside.glb','structure.glb','equipment.glb',...first.flatMap(z=>['zone_'+z+'.glb','kit_'+z+'.bin'])]
+ const names=['course.json','access.json','akari.glb','tower.glb','bayside.glb','structure.glb','equipment.glb',...first.flatMap(z=>['zone_'+z+'.glb','kit_'+z+'.bin','trees_'+z+'.bin'])]
  const total=names.reduce((s,n)=>s+manifest.files[n].bytes,0),got=new Map()
  const track=n=>v=>{got.set(n,v);progress(.8*[...got.values()].reduce((a,b)=>a+b,0)/total,'下載場景')}
  const [course,access]=await Promise.all(['course.json','access.json'].map(n=>assets.json(n,track(n))))
@@ -44,13 +44,13 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
   const a=grid.at(j*.55,(i-9.5)*.54),m=new T.Mesh(new T.BoxGeometry(.54,.018,.56),new T.MeshBasicMaterial({color:(i+j)%2?0x111620:0xf7faf4}))
   m.position.set(a.x,a.z+.078,-a.y);m.rotation.y=a.yaw+Math.PI/2;scene.add(m)
  }
- const reveal=[],reach=[[70,200],[130,360],[220,520]][mobile?0:level]
+ const reveal=[],reach=[[70,200],[130,360],[190,460]][mobile?0:level]
  async function openZone(id){
   const start=performance.now(),watch=n=>first.includes(id)&&!ready?track(n):undefined
-  const [root,kit]=await Promise.all([assets.model('zone_'+id+'.glb',watch('zone_'+id+'.glb')),assets.bytes('kit_'+id+'.bin',watch('kit_'+id+'.bin'))])
+  const [root,kit,trees]=await Promise.all([assets.model('zone_'+id+'.glb',watch('zone_'+id+'.glb')),assets.bytes('kit_'+id+'.bin',watch('kit_'+id+'.bin')),assets.bytes('trees_'+id+'.bin',watch('trees_'+id+'.bin'))])
   mark('parse',start,{id});const t=performance.now()
   if(disposed){releaseTree(root);throw Error('closed')}
-  look.zone(root);const boxes=plant(kit,look.plant);root.add(boxes);if(ready)boxes.userData.lod(camera.position,...reach)
+  look.zone(root);for(const p of [plant(kit,look.plant),plant(trees,look.leaves,look.crown)]){root.add(p);if(ready)p.userData.lod(camera.position,...reach)}
   if(ready){
    // Upload one mesh per frame so that a zone never lands in a single frame.
    root.traverse(o=>{if(o.isMesh){o.visible=false;reveal.push(o)}})
@@ -77,15 +77,18 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  const t=performance.now(),hidden=[],culled=[]
  camera.position.set(-70,30,300);camera.lookAt(0,10,0)
  scene.traverse(o=>{if(o.isMesh){if(!o.visible){hidden.push(o);o.visible=true}if(o.frustumCulled){culled.push(o);o.frustumCulled=false}}})
- let done=0
- for(const n of [!night,night])for(const target of [rearTarget,null]){
-  if(!target&&rearTarget===null&&done%2===0){done++;continue}
-  progress(.82+.045*done++,'編譯材質');theme(n)
-  renderer.setRenderTarget(target)
-  const compiled=renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);await compiled
-  if(signal?.aborted)throw new DOMException('aborted','AbortError')
-  renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(null);await frame()
- }
+ // Buffers upload whole whatever the count, so one instance per cell is enough here.
+ const counts=[];scene.traverse(o=>{if(o.name==='Plant'){counts.push([o.geometry,o.geometry.instanceCount]);o.geometry.instanceCount=1}})
+ const states=[!night,night].flatMap(n=>(rearTarget?[rearTarget,null]:[null]).map(target=>[n,target]))
+ // Start every variant first: the driver links them in parallel. The mirror variants may
+ // finish after the race has begun; mirrors stay dark until then (see mirrorsReady).
+ progress(.82,'編譯材質');let mirrorsReady=!rearTarget
+ const link=target=>Promise.all([!night,night].map(n=>{theme(n);renderer.setRenderTarget(target);const c=renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);return c}))
+ await link(null);mark('link',t)
+ if(signal?.aborted)throw new DOMException('aborted','AbortError')
+ for(const [i,n] of [!night,night].entries()){const d=performance.now();progress(.92+.04*i,'上傳貼圖');theme(n);renderer.render(scene,camera);await frame();mark('first draw',d)}
+ if(rearTarget){link(rearTarget).then(()=>{mirrorsReady=true},()=>{});theme(night)}
+ for(const [g,n] of counts)g.instanceCount=n
  for(const o of hidden)o.visible=false;for(const o of culled)o.frustumCulled=true
  gate.setMode('Competition');mark('warmup',t);ready=true;progress(1,'完成')
  const forward=new T.Vector3(),front=new T.Vector3(),left=new T.Vector3(),pos=new T.Vector3(),dest=new T.Vector3(),aim=new T.Vector3(),rig=new T.Object3D()
@@ -98,7 +101,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  return {
   scene,camera,marks,sectors,gate,COLORS,course,pos,front,left,
   get race(){return race},get cars(){return race.cars},get length(){return race.L},get mode(){return mode},get night(){return dark},
-  get onLink(){return race.road==='LINK'},get nearRamp(){return !!race.nearRamp},
+  get onLink(){return race.road==='LINK'},get nearRamp(){return !!race.nearRamp},get mirrorsReady(){return mirrorsReady},
   start(next){
    mode=next==='FreeRoam'?'FreeRoam':'Competition'
    gate.setMode(mode);race=mode==='FreeRoam'?roam(course,gate):routeFor('Competition',course).create()
@@ -140,7 +143,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
    const row=p.i-14;lights.forEach((l,i)=>{const b=best[i][1];l.position.copy(b);l.position.y-=1.1;l.color.setHex(row>=1328&&row<=1372?0xbce6ff:0xffcc83);l.intensity=b.y-p.z<6?(dark?19:6):(dark?155:0)})
    bayside.visible=Math.hypot(p.x-952,p.y+270)<900
    sectors.update(p,mobile,level===2);const next=reveal.shift();if(next)next.visible=true
-   for(const e of sectors.cache.values())if(e.visible)e.obj?.children.find(o=>o.name==='PlantRoot')?.userData.lod(camera.position,...reach)
+   for(const e of sectors.cache.values())if(e.visible)for(const o of e.obj?.children??[])if(o.name==='PlantRoot')o.userData.lod(camera.position,...reach)
    look.tick(pos,camera)
   },
   resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()},

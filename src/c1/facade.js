@@ -125,36 +125,40 @@ export function plantMaterial(night){
   s.vertexShader='attribute vec4 place,extent,shade;varying vec3 vBox,vSize,vFace,vShade;flat varying float vKind;\n'+s.vertexShader
    .replace('#include <beginnormal_vertex>','float ya=place.w*6.2831853;mat3 turn=mat3(cos(ya),0.,-sin(ya),0.,1.,0.,sin(ya),0.,cos(ya));vec3 objectNormal=turn*normal;')
    .replace('#include <begin_vertex>','vec3 size=extent.xyz*327.675;vBox=position*size;vSize=size;vFace=normal;vShade=shade.rgb;vKind=floor(shade.a*255.+.5);vec3 transformed=turn*vBox+vec3(place.x*255.99609,place.z*511.99219-20.,-place.y*255.99609);')
-  s.fragmentShader='uniform float night;varying vec3 vBox,vSize,vFace,vShade;flat varying float vKind;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader='uniform float night;varying vec3 vBox,vSize,vFace,vShade;flat varying float vKind;float glow;vec3 signalLight;\n'+s.fragmentShader.replace('#include <map_fragment>',`
    vec3 own=pow(vShade,vec3(2.2));vec2 f=abs(vFace.y)>.5?vBox.xz:abs(vFace.x)>.5?vBox.zy:vBox.xy,ext=abs(vFace.y)>.5?vSize.xz:abs(vFace.x)>.5?vSize.zy:vSize.xy;
-   vec2 c=abs(vFace.y)>.5?f:f-vec2(0.,ext.y*.5);float px=max(fwidth(f.x),fwidth(f.y))+.002;
+   vec2 c=abs(vFace.y)>.5?f:f-vec2(0.,ext.y*.5);glow=0.;signalLight=vec3(0.);float px=max(fwidth(f.x),fwidth(f.y))+.002;
    if(vKind==1.){ // outdoor unit: fan ring on top, fins on the sides
     if(vFace.y>.5){float n=max(1.,floor(ext.x/1.6+.5));vec2 q=vec2((fract(f.x/ext.x+.5)*n-floor(fract(f.x/ext.x+.5)*n)-.5)*ext.x/n,f.y);float d=length(q),R=min(ext.x/n,ext.y)*.4;own*=mix(1.,.16,smoothstep(R+px,R-px,d));own+=.12*smoothstep(R*.24+px,R*.24-px,d);}
     else{float g=smoothstep(.5,.35,abs(c.x)/ext.x)*step(abs(c.y),ext.y*.36);own*=1.-g*.5*(px>.05?.6:.35+.65*step(.5,fract(f.y*16.)));}
    }else if(vKind==5.){vec2 q=abs(fract(c+.5)-.5);own*=1.-.35*smoothstep(.03+px,.03,min(q.x,q.y));}
    else if(vKind==3.){vec2 q=ext*.5-abs(c);own*=1.-.6*smoothstep(.05+px,.05,min(q.x,q.y));}
-   else if(vKind==4.)own*=.8+.2*step(.04,abs(fract(f.x*.8)-.5));
+   else if(vKind==8.){ // vending machine: lit window over a coloured body
+    if(abs(vFace.x)>.5){vec2 q=vec2(f.x,f.y-ext.y*.62);float w=step(abs(q.x),ext.x*.42)*step(abs(q.y),ext.y*.28);vec2 g=abs(fract(vec2(q.x*7.,q.y*3.6))-.5);glow=w*(.45+.55*step(max(g.x,g.y),.36));own=mix(own,vec3(.7),w);}
+   }else if(vKind==7.){ // three-lamp signal head
+    own=vec3(.035);if(abs(vFace.z)>.5){float n=floor((f.x/ext.x+.5)*3.),d=length(vec2((fract((f.x/ext.x+.5)*3.)-.5)*ext.x/3.,f.y-ext.y*.5));float on=smoothstep(.15+px,.15-px,d);vec3 lampColour=n<.5?vec3(.05,.9,.62):n<1.5?vec3(.9,.5,.04):vec3(.95,.08,.05);signalLight=lampColour*on*(n<.5?1.:.05);}
+   }else if(vKind==4.)own*=.8+.2*step(.04,abs(fract(f.x*.8)-.5));
    diffuseColor.rgb=own*(vFace.y>.5?1.05:.95);`)
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=vKind==4.?.18:vKind==2.?.45:.82;')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=vKind==2.?.5:vKind==4.?.3:0.;')
-   .replace('#include <emissivemap_fragment>','if(vKind==3.&&abs(vFace.x)>.5)totalEmissiveRadiance+=own*night*.85;')
+   .replace('#include <emissivemap_fragment>','if(vKind==3.&&abs(vFace.x)>.5)totalEmissiveRadiance+=own*night*.85;if(vKind==6.&&vFace.y<.5)totalEmissiveRadiance+=own*night*3.2;totalEmissiveRadiance+=signalLight*2.4+vec3(.9,.96,1.)*glow*(.12+night*.95);')
  }
  m.customProgramCacheKey=()=>'c1-plant';return m
 }
 /** Reads a kit file; every 128 m cell becomes one instanced draw. */
-export function plant(buffer,material){
- const root=new T.Group(),n=new DataView(buffer).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,n))),total=head.reduce((s,c)=>s+c.count,0),from=4+n,box=new T.BoxGeometry(1,1,1).translate(0,.5,0)
+export function plant(buffer,material,shape=null){
+ const root=new T.Group(),n=new DataView(buffer).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,n))),total=head.reduce((s,c)=>s+c.count,0),from=4+n,box=shape??new T.BoxGeometry(1,1,1).translate(0,.5,0)
  for(const c of head){
-  const g=new T.InstancedBufferGeometry();g.setIndex(box.index.clone());g.setAttribute('position',box.attributes.position.clone());g.setAttribute('normal',box.attributes.normal.clone())
+  const g=new T.InstancedBufferGeometry();g.setIndex(box.index.clone());g.setAttribute('position',box.attributes.position.clone());g.setAttribute('normal',box.attributes.normal.clone());if(shape)for(const k of ['uv','leafy'])g.setAttribute(k,box.attributes[k].clone())
   const b=new T.InstancedInterleavedBuffer(new Uint16Array(buffer.slice(from+c.from*16,from+(c.from+c.count)*16)),8)
   g.setAttribute('place',new T.InterleavedBufferAttribute(b,4,0,true));g.setAttribute('extent',new T.InterleavedBufferAttribute(b,4,4,true))
   g.setAttribute('shade',new T.InstancedBufferAttribute(new Uint8Array(buffer.slice(from+total*16+c.from*4,from+total*16+(c.from+c.count)*4)),4,true))
   g.instanceCount=c.count;const [z0,z1]=c.z;g.boundingSphere=new T.Sphere(new T.Vector3(64,(z0+z1)/2,-64),Math.hypot(92,(z1-z0)/2)+20)
-  const m=new T.Mesh(g,material);m.name='Plant';m.position.set(c.x,0,-c.y);m.receiveShadow=true;m.userData={big:c.big,count:c.count}
+  const m=new T.Mesh(g,material);m.name='Plant';m.position.set(c.x,0,-c.y);m.receiveShadow=true;if(shape)m.renderOrder=1;m.userData={big:c.big,count:c.count}
   const cell=new T.Group();cell.name='PlantCell';cell.add(m);root.add(cell)
  }
- box.dispose();root.name='PlantRoot'
+ if(!shape)box.dispose();root.name='PlantRoot'
  /** Small parts only near the camera, large ones further out. */
- root.userData.lod=(p,near,far)=>{for(const g of root.children){const m=g.children[0],d=Math.hypot(Math.max(0,Math.abs(p.x-m.position.x-64)-64),Math.max(0,Math.abs(p.z-m.position.z+64)-64));const k=d<near?m.userData.count:m.userData.big;g.visible=d<far&&k>0;m.geometry.instanceCount=k}}
+ root.userData.lod=(p,near,far)=>{for(const g of root.children){const m=g.children[0],d=Math.hypot(Math.max(0,Math.abs(p.x-m.position.x-64)-64),Math.max(0,Math.abs(p.z-m.position.z+64)-64));const k=d<near?m.userData.count:m.userData.big;if(shape?.userData.far)m.geometry.setDrawRange(0,d<near*.6?Infinity:shape.userData.far);g.visible=d<far&&k>0;m.geometry.instanceCount=k}}
  return root
 }

@@ -16,7 +16,7 @@ export function local(lat,lon){
  al.forEach((c,j)=>{j=2*(j+1);N+=c*Math.sin(j*xi)*Math.cosh(j*eta);E+=c*Math.cos(j*xi)*Math.sinh(j*eta)})
  return [Ab*E+8000,Ab*N-S0+38000]
 }
-const ring=s=>{const v=s.trim().split(/\s+/).map(Number),o=[];for(let i=0;i+5<v.length;i+=3){const [x,y]=local(v[i],v[i+1]);o.push([+x.toFixed(3),+y.toFixed(3),v[i+2]])}return o}
+export const ring=s=>{const v=s.trim().split(/\s+/).map(Number),o=[];for(let i=0;i+5<v.length;i+=3){const [x,y]=local(v[i],v[i+1]);o.push([+x.toFixed(3),+y.toFixed(3),v[i+2]])}return o}
 async function colours(gml,file,faces){
  const {default:sharp}=await import('sharp'),out=new Map(),dir=dirname(file)
  const jobs=[...gml.matchAll(/<app:ParameterizedTexture>([\s\S]*?)<\/app:ParameterizedTexture>/g)].map(m=>m[1])
