@@ -1,5 +1,5 @@
 {
- "version": "1.4.2",
+ "version": "1.4.3",
  "source": "Phase4A2a",
  "files": {
   "equipment.glb": {
@@ -124,6 +124,21 @@
   "access.json": {
    "bytes": 11245,
    "sha256": "78aca0db0f34b68370e1c6a9d65e5768a77e17c3813e3f0df38024fcf8d39775"
+  },
+  "rival-gt.glb": {
+   "bytes": 554920,
+   "sha256": "3b6eb8d249268bd91690f665e67a0c734d90ec27de922947ecec6c075bf622c4",
+   "triangles": 51754
+  },
+  "rival-flat.glb": {
+   "bytes": 546080,
+   "sha256": "8ced0fdaee786e091e2acc3647fe1c0281e4cfb7cec61f685c13acf99b384da7",
+   "triangles": 52698
+  },
+  "rival-drop.glb": {
+   "bytes": 562872,
+   "sha256": "a01096def468835a1b1dc77ced29b821e6fa3e6f6f0a26a5e4aa298ec9f1d36b",
+   "triangles": 53464
   }
  },
  "zones": {
