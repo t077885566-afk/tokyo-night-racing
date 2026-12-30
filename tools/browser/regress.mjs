@@ -48,13 +48,15 @@ await Promise.all([
  }),
  scenario('legacy-and-switch',async t=>{
   for(const id of ['bay','fuji','c1','bay']){
-   await t.click(`input[value=${id}]`);await sleep(400);await t.race();await t.key('down','KeyW');await sleep(2500)
+   await t.click(`input[value=${id}]`);await sleep(400);await t.race();await t.key('down','KeyW')
+   // Race time, not wall time: a busy machine runs the game in slow motion.
+   await t.until(`(([m,s])=>m*60+ +s)(document.getElementById('time').textContent.split(':'))>=2.5`,20000,50)
    const v=await speed(t.text);t.check(v>60,id+' speed '+v);await t.key('up','KeyW');await t.shot(id)
    t.check(await t.evaluate('!!window.tnrC1')===(id==='c1'),id+' session state')
    if(id==='fuji'){await t.press('KeyC');await t.press('KeyC');await sleep(500);await t.shot('fuji-cockpit');await t.press('KeyC');await sleep(300);await t.shot('fuji-hood');await t.press('KeyC');await t.press('KeyR');await sleep(200);t.check((await t.text('notice'))==='3','R restarts legacy race');}
    await t.press('Escape');await sleep(150);await t.click('#home');await sleep(200)
   }
-  const [a]=await Promise.all([t.evaluate(`new Promise(r=>{document.getElementById('refresh-game').click();r(1)})`)]);await sleep(1800);t.check((await t.evaluate('location.search')).includes('tnr_v=1.4.0'),'cache reload version')
+  const [a]=await Promise.all([t.evaluate(`new Promise(r=>{document.getElementById('refresh-game').click();r(1)})`)]);await sleep(1800);t.check((await t.evaluate('location.search')).includes('tnr_v=1.4.1'),'cache reload version')
  }),
  scenario('reverse',async t=>{
   const gear=()=>t.text('gear'),wrong=()=>t.evaluate(`!document.getElementById('wrong-way').hidden`)
