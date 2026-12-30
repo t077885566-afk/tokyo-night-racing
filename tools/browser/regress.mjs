@@ -39,8 +39,8 @@ await Promise.all([
   await t.key('down','KeyA');await sleep(250);t.check(await t.evaluate('tnrC1.race.p.steer>0'),'A steers left');await t.key('up','KeyA')
   await t.key('down','KeyD');await sleep(300);t.check(await t.evaluate('tnrC1.race.p.steer<0'),'D steers right');await t.key('up','KeyD')
   await t.key('down','ShiftLeft');await sleep(900);t.check(await t.evaluate('tnrC1.race.p.boost<95'),'nitro drains');await t.key('up','ShiftLeft')
-  await t.press('KeyC');await sleep(900);await t.shot('cockpit');await t.press('KeyC');await sleep(900);await t.shot('high')
-  await t.press('KeyN');await sleep(500);t.check(!(await t.evaluate('tnrC1.night')),'night toggle');await t.shot('high-day');await t.press('KeyC');await sleep(700);await t.shot('low-day')
+  await t.press('KeyC');await sleep(900);await t.shot('high');await t.press('KeyC');await sleep(900);await t.shot('cockpit');await t.press('KeyC');await sleep(400);await t.shot('hood');for(let i=0;i<2;i++)await t.press('KeyC');await sleep(700)
+  await t.press('KeyN');await sleep(500);t.check(!(await t.evaluate('tnrC1.night')),'night toggle');await t.shot('high-day');for(let i=0;i<3;i++)await t.press('KeyC');await sleep(700);await t.shot('low-day')
   await t.key('up','KeyW');await t.press('KeyR');await sleep(120);t.check(await t.evaluate('tnrC1.race.p.ghost>0&&tnrC1.race.p.speed<5'),'respawn')
   t.check((await t.text('leader')).includes('AKIRA'),'ranking');t.check(await t.evaluate('tnrC1.race.p.gate')>=0,'checkpoint')
   await t.press('Escape');await sleep(200);t.check(await t.visible('overlay'),'pause');const d=await t.evaluate('tnrC1.race.p.distance');await sleep(300);t.check(d===await t.evaluate('tnrC1.race.p.distance'),'paused world moves')
@@ -51,10 +51,22 @@ await Promise.all([
    await t.click(`input[value=${id}]`);await sleep(400);await t.race();await t.key('down','KeyW');await sleep(2500)
    const v=await speed(t.text);t.check(v>60,id+' speed '+v);await t.key('up','KeyW');await t.shot(id)
    t.check(await t.evaluate('!!window.tnrC1')===(id==='c1'),id+' session state')
-   if(id==='fuji'){await t.press('KeyC');await sleep(500);await t.shot('fuji-cockpit');await t.press('KeyC');await t.press('KeyC');await t.press('KeyR');await sleep(200);t.check((await t.text('notice'))==='3','R restarts legacy race');}
+   if(id==='fuji'){await t.press('KeyC');await t.press('KeyC');await sleep(500);await t.shot('fuji-cockpit');await t.press('KeyC');await sleep(300);await t.shot('fuji-hood');await t.press('KeyC');await t.press('KeyR');await sleep(200);t.check((await t.text('notice'))==='3','R restarts legacy race');}
    await t.press('Escape');await sleep(150);await t.click('#home');await sleep(200)
   }
   const [a]=await Promise.all([t.evaluate(`new Promise(r=>{document.getElementById('refresh-game').click();r(1)})`)]);await sleep(1800);t.check((await t.evaluate('location.search')).includes('tnr_v=1.4.0'),'cache reload version')
+ }),
+ scenario('reverse',async t=>{
+  const gear=()=>t.text('gear'),wrong=()=>t.evaluate(`!document.getElementById('wrong-way').hidden`)
+  for(const id of ['c1','bay']){
+   await t.click(`input[value=${id}]`);await t.race();await t.key('down','KeyW');await t.until(`+document.getElementById('speed').textContent>50`,10000,50);t.check(await gear()==='D',id+' D');await t.key('up','KeyW')
+   await t.key('down','KeyS');await t.until(`document.getElementById('gear').textContent==='R'`,15000,20);await t.until(`+document.getElementById('speed').textContent>=24`,8000,50);t.check(await speed(t.text)<=25,id+' reverse limit')
+   await t.until(`!document.getElementById('wrong-way').hidden`,8000,50);await t.shot(id+'-low')
+   for(const v of ['high','cockpit','hood']){await t.press('KeyC');await sleep(700);await t.shot(id+'-'+v)}await t.press('KeyC')
+   t.check((await t.text('lap')).startsWith('1'),id+' lap');await t.key('up','KeyS')
+   await t.key('down','KeyW');await t.until(`document.getElementById('gear').textContent==='D'&&+document.getElementById('speed').textContent>5`,8000,50);t.check(!(await wrong()),id+' warning clears');await t.key('up','KeyW')
+   await t.press('Escape');await sleep(150);await t.click('#home');await sleep(200)
+  }
  }),
  scenario('reload-quality',async t=>{
   // A new quality rebuilds the session while the menu backdrop keeps rendering.

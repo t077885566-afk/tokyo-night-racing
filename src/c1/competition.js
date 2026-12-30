@@ -24,7 +24,7 @@ export function competition(data){
  const p=cars[0],state={time:0,contacts:0,misses:0}
  function respawn(){
   const k=Math.max(0,p.gate),s=Math.floor(k/12)*L+gates[k%12]
-  Object.assign(p,at(s),{distance:s,gate:k,speed:0,steer:0,slip:0,impact:0,ghost:2})
+  Object.assign(p,at(s),{distance:s,gate:k,speed:0,steer:0,slip:0,impact:0,ghost:2,gear:'N',hold:0,astray:0,wrong:false})
  }
  function pilot(){
   const q=at(p.distance+Math.max(8,p.speed*.48),-.85),a=wrap(Math.atan2(q.y-p.y,q.x-p.x)-p.yaw)
@@ -81,7 +81,8 @@ export function competition(data){
      p.distance-=4.66-gap
      const yaw=p.yaw;Object.assign(p,at(p.distance,p.lateral));p.yaw=yaw
     }else{
-     ai.speed=Math.min(ai.speed,p.speed*.96);ai.distance-=4.66+gap;Object.assign(ai,at(ai.distance,ai.lateral))
+     ai.speed=Math.min(ai.speed,Math.max(0,p.speed*.96));if(p.speed<0)p.speed=0
+     ai.distance-=4.66+gap;Object.assign(ai,at(ai.distance,ai.lateral))
     }
     state.contacts++
    }

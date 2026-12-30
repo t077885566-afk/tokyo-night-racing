@@ -103,6 +103,7 @@ export function createLook(scene,renderer){
   })
  }
  function tower(root){root.traverse(o=>{if(o.isMesh&&['Red','Ivory'].includes(o.material.name)){o.material.emissive.setHex(o.material.name==='Red'?0xff4407:0xffaa33);iron.add(o.material)}})}
+ const reverseGeo=keep(new T.PlaneGeometry(.17,.06)),reverseMat=keep(new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}))
  function car(source,color){
   const body=new T.Group(),t=source.clone(),spin=[],turn=[];let brake,steering
   const shade=new T.Mesh(keep(new T.PlaneGeometry(3.38,6.4)),keep(new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false})));shade.position.y=.035;shade.rotation.x=-Math.PI/2
@@ -114,7 +115,9 @@ export function createLook(scene,renderer){
    if(o.material.name==='Lacquer'){o.material=keep(o.material.clone());o.material.color.setHex(color);o.material.roughness=.255}
    if(o.material.name==='Led')brake=o.material=keep(o.material.clone())
   })
-  return {body,update(p,dt,stop){for(const o of turn)o.rotation.y=p.steer;for(const o of spin)o.rotation.x+=p.speed*dt/.342;if(steering)steering.rotation.z=p.steer*9;if(brake)brake.emissiveIntensity=stop?6:1.7}}
+  // Hidden meshes are still compiled during loading, so R never stalls a frame.
+  const lamps=[-.5,.5].map(x=>{const m=new T.Mesh(reverseGeo,reverseMat);m.rotation.y=Math.PI;m.position.set(x,.47,-2.235);m.visible=false;t.add(m);return m})
+  return {body,update(p,dt,stop){for(const l of lamps)l.visible=p.gear==='R';for(const o of turn)o.rotation.y=p.steer;for(const o of spin)o.rotation.x+=p.speed*dt/.342;if(steering)steering.rotation.z=p.steer*9;if(brake)brake.emissiveIntensity=stop?6:1.7}}
  }
  function theme(n){
   scene.environment=env[+n];scene.environmentIntensity=n?.32:.74;sky.material.uniforms.dark.value=+n
