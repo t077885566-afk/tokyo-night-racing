@@ -92,17 +92,17 @@ export function createLook(scene,renderer,level=1){
  function car(source,color){
   const body=new T.Group(),t=source.clone(),spin=[],turn=[];let brake,steering
   const shade=new T.Mesh(keep(new T.PlaneGeometry(3.38,6.4)),keep(new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false})));shade.position.y=.035;shade.rotation.x=-Math.PI/2
-  const plate=new T.Mesh(keep(new T.PlaneGeometry(.33,.153)),keep(new T.MeshStandardMaterial({map:plateMap})));plate.rotation.y=Math.PI;plate.position.set(0,.408,-2.223);t.add(plate);body.add(shade,t)
+  const plate=new T.Mesh(keep(new T.PlaneGeometry(.33,.153)),keep(new T.MeshStandardMaterial({map:plateMap})));plate.rotation.y=Math.PI;plate.position.set(0,.545,-2.074);t.add(plate);body.add(shade,t)
   t.traverse(o=>{
    if(o.name.startsWith('Front'))turn.push(o);if(o.name.startsWith('Spin'))spin.push(o);if(o.name==='Steering')steering=o
    if(!o.isMesh)return
    o.castShadow=o.receiveShadow=true
    if(o.material.name==='Lacquer'){o.material=keep(o.material.clone());o.material.color.setHex(color);o.material.roughness=.255}
-   if(o.material.name==='Led')brake=o.material=keep(o.material.clone())
+   if(o.material.name==='Led'){brake=o.material=keep(o.material.clone());brake.toneMapped=false;brake.emissive.setRGB(1,.05,.05)} // tone mapping turned the red orange
   })
   // Hidden meshes are still compiled during loading, so R never stalls a frame.
-  const lamps=[-.5,.5].map(x=>{const m=new T.Mesh(reverseGeo,reverseMat);m.rotation.y=Math.PI;m.position.set(x,.47,-2.235);m.visible=false;t.add(m);return m})
-  return {body,update(p,dt,stop){for(const l of lamps)l.visible=p.gear==='R';for(const o of turn)o.rotation.y=p.steer;for(const o of spin)o.rotation.x+=p.speed*dt/.342;if(steering)steering.rotation.z=p.steer*9;if(brake)brake.emissiveIntensity=stop?6:1.7}}
+  const lamps=[-.39,.39].map(x=>{const m=new T.Mesh(reverseGeo,reverseMat);m.rotation.y=Math.PI;m.position.set(x,.41,-2.128);m.visible=false;t.add(m);return m})
+  return {body,update(p,dt,stop){for(const l of lamps)l.visible=p.gear==='R';for(const o of turn)o.rotation.y=p.steer;for(const o of spin)o.rotation.x+=p.speed*dt/.342;if(steering)steering.rotation.z=p.steer*9;if(brake)brake.emissiveIntensity=stop?3:.7}}
  }
  function theme(n){
   scene.environment=env[+n];scene.environmentIntensity=n?.32:.74;sky.material.uniforms.dark.value=+n

@@ -1,7 +1,7 @@
 // Browser regression on the production build, under the same sub-path as GitHub Pages.
 // node tools/browser/regress.mjs <screenshot directory> [scenario ...]
 import {serve,launch,sleep} from './cdp.mjs'
-import {writeFileSync,mkdirSync} from 'node:fs'
+import {writeFileSync,mkdirSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 const out=process.argv[2]||'shots',only=process.argv.slice(3);mkdirSync(out,{recursive:true})
 const HEADLESS=['--headless=new','--use-angle=d3d11','--enable-gpu']
@@ -56,7 +56,7 @@ await Promise.all([
    if(id==='fuji'){await t.press('KeyC');await t.press('KeyC');await sleep(500);await t.shot('fuji-cockpit');await t.press('KeyC');await sleep(300);await t.shot('fuji-hood');await t.press('KeyC');await t.press('KeyR');await sleep(200);t.check((await t.text('notice'))==='3','R restarts legacy race');}
    await t.press('Escape');await sleep(150);await t.click('#home');await sleep(200)
   }
-  const [a]=await Promise.all([t.evaluate(`new Promise(r=>{document.getElementById('refresh-game').click();r(1)})`)]);await sleep(1800);t.check((await t.evaluate('location.search')).includes('tnr_v=1.4.1'),'cache reload version')
+  const [a]=await Promise.all([t.evaluate(`new Promise(r=>{document.getElementById('refresh-game').click();r(1)})`)]);await sleep(1800);t.check((await t.evaluate('location.search')).includes('tnr_v='+JSON.parse(readFileSync(new URL('../../package.json',import.meta.url))).version),'cache reload version')
  }),
  scenario('reverse',async t=>{
   const gear=()=>t.text('gear'),wrong=()=>t.evaluate(`!document.getElementById('wrong-way').hidden`)
