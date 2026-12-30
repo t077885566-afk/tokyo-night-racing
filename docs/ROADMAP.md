@@ -6,8 +6,8 @@
 | V1.4.1（4A.2b） | S 鍵倒車與逆向保護、四種攝影機、建築立面與屋頂、地面與街道 | 已發布 |
 | 其後 | 依新車體完成 3D 座艙、可設定後照鏡，以及往前上方掀起的剪刀門（車門獨立零件、轉軸、門框與內裝） | 規劃，座艙模型已有初稿 |
 | 其後 | 日本街道常見配色的虛構招牌與店面霓虹 | 規劃 |
-| 車輛 1 | AKARI 楔形超跑外型（`tools/car/build.py`） | V1.4.2，已放進 C1（玩家與五位對手共用） |
-| 車輛 2 | AI 對手車：三種原創車體，風格參考 Bugatti Tourbillon、Porsche 911 Carrera、LaFerrari；不放廠徽與車名、不逐一複製 | 下一步 |
+| 車輛 1 | AKARI 楔形超跑外型（`tools/car/build.py`） | V1.4.2，C1 玩家車 |
+| 車輛 2 | AI 對手車：三種原創車體，風格參考 Bugatti Tourbillon、Porsche 911 Carrera、LaFerrari；不放廠徽與車名、不逐一複製（`tools/car/rivals.py`） | V1.4.3，已放進 C1 |
 | 4B–4C 共通 | 低／中／高規格、個別效果開關與渲染架構，見 [畫質規格](RENDER_QUALITY.md) | 規劃 |
 | 4B.1 | PBR 與整圈道路美術（含路面顆粒感一致） | 規劃 |
 | 4B.2 | HDRI、IBL、AO、柔和陰影 | 規劃 |

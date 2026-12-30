@@ -73,7 +73,7 @@ await Promise.all([
  scenario('reload-quality',async t=>{
   // A new quality rebuilds the session while the menu backdrop keeps rendering.
   await t.click('input[value=c1]');await t.race();await t.press('Escape');await t.click('#home')
-  await t.click('input[value=low]');await t.race();await t.key('down','KeyW');await sleep(2000);t.check(await speed(t.text)>40,'drives after quality change');await t.key('up','KeyW')
+  await t.click('input[value=low]');await t.race();await t.key('down','KeyW');await t.until(`(([m,s])=>m*60+ +s)(document.getElementById('time').textContent.split(':'))>=2`,20000,50);t.check(await speed(t.text)>40,'drives after quality change');await t.key('up','KeyW')
   await t.press('Escape');await t.click('#home');await t.click('input[value=mobile]');await t.click('#start');await sleep(400);await t.click('#loading-cancel')
   await t.click('input[value=desktop]');await t.click('input[value=bay]');await t.race();await t.key('down','KeyW');await sleep(2500);t.check(await speed(t.text)>60,'bay after cancelled reload')
  }),

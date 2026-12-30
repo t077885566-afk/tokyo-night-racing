@@ -18,7 +18,7 @@ for(const d of [out,data,join(data,'nav'),join(data,'provenance')])mkdirSync(d,{
 await MeshoptEncoder.ready;await MeshoptDecoder.ready
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder})
 const json=f=>JSON.parse(readFileSync(join(src,f),'utf8').replace(/^\uFEFF/,''))
-const zones=json('zones.json'),manifest={version:'1.4.2',source:'Phase4A2a',files:{'akari.glb':JSON.parse(readFileSync(join(out,'manifest.json'))).files['akari.glb']},zones:{}}
+const zones=json('zones.json'),manifest={version:'1.4.3',source:'Phase4A2a',files:Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(out,'manifest.json'))).files).filter(([n])=>/^(akari|rival-\w+)\.glb$/.test(n))),zones:{}}
 const list=doc=>doc.getRoot().listNodes().filter(n=>n.getMesh())
 const triangles=doc=>doc.getRoot().listMeshes().flatMap(m=>m.listPrimitives()).reduce((s,p)=>s+(p.getIndices()?.getCount()??p.getAttribute('POSITION').getCount())/3,0)
 async function write(doc,name){

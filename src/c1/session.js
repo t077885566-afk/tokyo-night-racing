@@ -12,6 +12,8 @@ import {plant} from './facade.js'
 import {wrongWay} from '../gearbox.js'
 export const QUALITY=['low','medium','high']
 const COLORS=[0xcb122b,0x2985ff,0xffc725,0x16c496,0xb96afb,0xededeb]
+// Body of each grid slot; slot 0 is the player.
+const BODIES=['akari','rival-gt','rival-flat','rival-drop','rival-gt','rival-drop'],CARS=[...new Set(BODIES)]
 const frame=()=>new Promise(r=>setTimeout(r,0))
 /** Everything the Tokyo C1 circuit owns. Creating it downloads, builds and
  * pre-compiles the scene; dispose() releases every GPU resource again. */
@@ -31,7 +33,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  try{
  const assets=await openAssets(GAME_VERSION,signal),{manifest}=assets
  const first=mobile?['city']:['city','53393588','53393598']
- const names=['course.json','access.json','akari.glb','tower.glb','bayside.glb','structure.glb','equipment.glb',...first.flatMap(z=>['zone_'+z+'.glb','kit_'+z+'.bin','trees_'+z+'.bin'])]
+ const names=['course.json','access.json',...CARS.map(n=>n+'.glb'),'tower.glb','bayside.glb','structure.glb','equipment.glb',...first.flatMap(z=>['zone_'+z+'.glb','kit_'+z+'.bin','trees_'+z+'.bin'])]
  const total=names.reduce((s,n)=>s+manifest.files[n].bytes,0),got=new Map()
  const track=n=>v=>{got.set(n,v);progress(.8*[...got.values()].reduce((a,b)=>a+b,0)/total,'下載場景')}
  const [course,access]=await Promise.all(['course.json','access.json'].map(n=>assets.json(n,track(n))))
@@ -59,12 +61,13 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
   mark('prepare',t,{id});return root
  }
  let ready=false
+ const bodies={}
  sectors=new Sectors(manifest.zones,openZone,root=>{for(let i=reveal.length;i--;)if(!reveal[i].parent||root.getObjectById(reveal[i].id))reveal.splice(i,1);releaseTree(root)})
- const [akari,tower,bayside,structure,equipment]=await Promise.all([...['akari','tower','bayside','structure','equipment'].map(n=>assets.model(n+'.glb',track(n+'.glb'))),sectors.preload(first)])
+ const [tower,bayside,structure,equipment]=await Promise.all([...['tower','bayside','structure','equipment'].map(n=>assets.model(n+'.glb',track(n+'.glb'))),sectors.preload(first),...CARS.map(async n=>{bodies[n]=await assets.model(n+'.glb',track(n+'.glb'))})])
  if(signal?.aborted)throw new DOMException('aborted','AbortError')
  if(sectors.error)throw Error('分區 '+sectors.error+' 載入失敗')
  look.tower(tower);look.bayside(bayside);gate.bind(bayside);scene.add(tower,bayside,structure,equipment)
- const models=COLORS.map(c=>look.car(akari,c));scene.add(...models.map(m=>m.body))
+ const models=COLORS.map((c,i)=>look.car(bodies[BODIES[i]],c,BODIES[i]));scene.add(...models.map(m=>m.body))
  const lights=Array.from({length:[1,2,4][level]},()=>new T.PointLight(0xffcc83,0,27,1.65)),beam=new T.SpotLight(0xf2fbff,0,58,.42,.7,1.35);scene.add(...lights,beam,beam.target)
  bayside.traverse(o=>{if(!o.isMesh)return;if(/Louvers|Bolts|Edge_studs/.test(o.name))o.visible=level>0;for(const k of ['map','normalMap','roughnessMap'])if(o.material[k])o.material[k].anisotropy=[1,4,8][level]})
  const lamps=[...road.lamps]
