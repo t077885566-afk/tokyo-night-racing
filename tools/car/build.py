@@ -87,6 +87,10 @@ _m=body.modifiers.new('m','MIRROR');_m.use_clip=True;_m.merge_threshold=.0005;bp
 carve(body,*cutter([(a,3,b) for a,b in((-.70,.40),(-.850,.560),(-.835,.708),(-.40,.732),(.40,.732),(.835,.708),(.850,.560),(.70,.40))],B,.05,taper=.98)) # whole tail recessed
 carve(cabin,*[(v,f) for v,f in [ring([[Vector((x,y,2)) for x,y in p],[hit((x,y,2),D,CAB)+Vector((0,0,-.05)) for x,y in p]],True)] for p in [[(-.33,.93),(.33,.93),(.40,1.15),(.36,1.62),(-.36,1.62),(-.40,1.15)]]][0]) if False else None
 
+# doors
+DOORS=os.environ.get('AKARI_DOORS','1')!='0' # 0: one-piece body, the source for the cockpit's bonnet and shoulders
+import doors
+leaves=doors.cut(body,cabin) if DOORS else []
 # engine cover: raised hexagonal louvres over the rear deck
 HEX=lambda y:.40-.11*max(0,abs(y-1.02)-.16)/.20
 _v=[hit((HEX(y)*u,y,2),D,CAB)+Vector((0,0,.005)) for y in np.linspace(.66,1.38,13) for u in np.linspace(-1,1,11)]
@@ -111,9 +115,10 @@ def details(s):
     for q,w in((((.17,.690),(.40,.686),(.62,.668),(.74,.682),(.862,.690)),.0095),(((.62,.668),(.72,.628),(.862,.592)),.0095),(((.735,.655),(.862,.645)),.0070)):tube([lamp(*k) for k in q],w,'Led')
     # Bonnet and flank creases, shut lines.
     line([X(.16,-2.1,2),X(.26,-1.9,2),X(.60,-1.45,2),X(.70,-1.19,2)],D,.0028);line([X(.70,-1.19,2),X(.40,-1.30,2),X(0,-1.36,2)],D,.0028)
-    line([X(2,-.735,.745),X(2,-.79,.50),X(2,-.70,.225),X(2,.33,.225),X(2,.37,.48),X(2,.40,.70),X(2,.34,.775)],N,.0030)
-    line([X(2,-.735,.745),X(2,-.40,.748),X(2,.34,.775)],N,.0026)
-    box(hit(X(2,.20,.665),N),(.010,.13,.018),'Gloss',rot=(.10,0,0),bevel=.004)
+    if not DOORS:
+        line([X(2,-.735,.745),X(2,-.79,.50),X(2,-.70,.225),X(2,.33,.225),X(2,.37,.48),X(2,.40,.70),X(2,.34,.775)],N,.0030);line([X(2,-.735,.745),X(2,-.40,.748),X(2,.34,.775)],N,.0026)
+    hung=len(parts);box(hit(X(2,.20,.665),N),(.010,.13,.018),'Gloss',rot=(.10,0,0),bevel=.004)
+    for o in parts[hung:]:o['g']=('DoorL' if s>0 else 'DoorR') if DOORS else 'Body'
     # Sill blade.
     slab([X(.80,-.90,.118),X(.925,-.84,.118),X(.935,.70,.118),X(.925,.88,.118),X(.80,.90,.118)],(0,0,1),.014,'Carbon');slab([X(.80,.20,.109),X(.944,.24,.109),X(.948,.90,.109),X(.80,.90,.109)],(0,0,1),.008,'Lacquer');slab([X(.925,-.20,.125),X(.932,.72,.125),X(.930,.90,.30),X(.926,.80,.24)],N,.012,'Lacquer')
     # Scoop vane and carbon surround.
@@ -123,11 +128,13 @@ def details(s):
     # Arch lips.
     for y in(-AX,AX):
         a=[(y+q[0]*1.018,WR+q[1]*1.018) for q in ARCH if WR+q[1]>.16];a.sort(key=lambda q:math.atan2(q[1]-WR+.3,q[0]-y));line([X(2,*q) for q in a],N,.0065,'Carbon')
-    # Mirrors on twin stalks.
+    # Mirrors on twin stalks, carried by the doors.
+    hung=len(parts)
     for dz in(0,.022):tube([X(.74,-.60,.785+dz*.6),X(.84,-.60,.835+dz),X(.90,-.585,.865+dz)],.0058,'Carbon')
     m0=[(.865,.838),(.875,.915),(.925,.940),(1.030,.918),(1.045,.875),(1.010,.835)];c=Vector((.955,0,.885));shell=[]
     for y,k in((-.690,.45),(-.665,.78),(-.600,1.0),(-.520,1.0),(-.512,.94)):shell.append([X(c.x+(a-c.x)*k,y,c.z+(b-c.z)*k) for a,b in m0])
     mesh('mirror',*ring(shell,True),'Lacquer',bevel=.004,angle=40);slab([X(c.x+(a-c.x)*.88,-.511,c.z+(b-c.z)*.88) for a,b in m0],(0,1,0),.003,'Chrome',bevel=0)
+    for o in parts[hung:]:o['g']=('DoorL' if s>0 else 'DoorR') if DOORS else 'Body'
     # Tail: a solid bumper. A long shelf slopes back from under the lamps, folds down at the
     # knee and tucks in below; three ridges a side run over it, edged in body colour.
     R=lambda x:-.36*(x/.88)**3;prof=((1.90,.610),(2.150,.468),(2.118,.225),(1.80,.150),(1.70,.150),(1.70,.60))
@@ -151,4 +158,22 @@ both(lambda s:line([(s*.30,.05,2),(s*.27,.45,2),(s*.31,.86,2)],D,.006,'Gloss',sk
 slab([(-.18,.14,1.128),(.18,.14,1.128),(.15,.62,1.130),(-.15,.62,1.130)],(0,0,1),.012,'Gloss')
 
 wheels()
-finish(body,'Akari',(2.068,.545))
+for o in leaves[::2]:clean(o)
+def ready(node):
+    """Previews only: AKARI_COCKPIT=<raw cockpit .glb> fills the cabin, AKARI_OPEN=0..1 opens the doors."""
+    t=float(os.environ.get('AKARI_OPEN','0'));src=os.environ.get('AKARI_COCKPIT');bpy.context.view_layer.update()
+    from mathutils.bvhtree import BVHTree
+    def world(k,m=Matrix()):
+        o=next(c for c in node[k].children if c.type=='MESH');q=m@o.matrix_world;return BVHTree.FromPolygons([q@v.co for v in o.data.vertices],[tuple(p.vertices) for p in o.data.polygons]),o,q
+    still=world('Body')
+    for i in range(0,21,2):
+        u=i/20;l=world('DoorL',doors.pose(1,u));hit_=still[0].overlap(l[0]);c=[l[2]@l[1].data.polygons[b].center for a,b in hit_]
+        print('## clearance',u,'touching',len(set(b for a,b in hit_)),[[round(f(q[j] for q in c),2) for f in(min,max)] for j in range(3)] if c else '',flush=True)
+    if src:
+        old=set(S.objects);bpy.ops.import_scene.gltf(filepath=src);new=[o for o in S.objects if o not in old];bpy.context.view_layer.update()
+        for o in new:
+            if o.type=='MESH' and (o.name.split('.')[0] in('Shell_Paint','Shell_Glass','Shell_Band','Shell_Pillar','Shell_Seam','MirrorL','MirrorR')):o.hide_render=True
+            if o.name in('DoorL.001','DoorR.001','DoorL','DoorR') and o not in node.values():o.matrix_world=doors.pose(1 if 'DoorL' in o.name else -1,t)@o.matrix_world
+            if o.name.split('.')[0]=='Driver':o.location.x=-.36
+    for k,s in(('DoorL',1),('DoorR',-1)):node[k].matrix_world=doors.pose(s,t)@node[k].matrix_world
+finish(body,'Akari',(2.068,.545),{'DoorL':doors.HINGE(1),'DoorR':doors.HINGE(-1)} if DOORS else {},ready if DOORS else None)
