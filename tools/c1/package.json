@@ -1,0 +1,16 @@
+{
+  "name": "tnr-c1-assets",
+  "private": true,
+  "type": "module",
+  "description": "Offline asset pipeline for the Tokyo C1 circuit. Not needed to build or play the game.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.2.0",
+    "@gltf-transform/extensions": "^4.2.0",
+    "@gltf-transform/functions": "^4.2.0",
+    "meshoptimizer": "^0.25.0",
+    "sharp": "^0.35.6"
+  }
+}

@@ -1,0 +1,143 @@
+import * as T from 'three'
+import {GAME_VERSION} from '../cache.js'
+import {openAssets} from './assets.js'
+import {competition,step} from './competition.js'
+import {RampGate} from './ramp-gate.js'
+import {routeFor} from './navigation.js'
+import {roam} from './roam.js'
+import {Sectors} from './stream.js'
+import {street,V} from './street.js'
+import {createLook} from './look.js'
+export const QUALITY=['low','medium','high']
+const COLORS=[0xcb122b,0x2985ff,0xffc725,0x16c496,0xb96afb,0xededeb]
+const frame=()=>new Promise(r=>setTimeout(r,0))
+/** Everything the Tokyo C1 circuit owns. Creating it downloads, builds and
+ * pre-compiles the scene; dispose() releases every GPU resource again. */
+export async function createC1(renderer,{quality='medium',night=true,mobile=false,signal,progress=()=>{},rearTarget=null}={}){
+ const marks=[],mark=(event,start,extra)=>marks.push({event,at:Math.round(start),ms:+(performance.now()-start).toFixed(1),...extra})
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.08,1800),level=QUALITY.indexOf(quality)
+ const saved={exposure:renderer.toneMappingExposure,shadows:renderer.shadowMap.enabled,type:renderer.shadowMap.type}
+ let disposed=false,look,sectors,road
+ const releaseTree=root=>{scene.remove(root);root.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();for(const m of [o.material].flat())if(!look?.isShared(m)){for(const v of Object.values(m))if(v?.isTexture){v.dispose();v.source?.data?.close?.()}m.dispose()}})}
+ function dispose(){
+  if(disposed)return;disposed=true
+  for(const id of [...sectors?.cache.keys()??[]])sectors.unload(id)
+  for(const o of [...scene.children])if(o!==road?.group)releaseTree(o)
+  road?.dispose();look?.dispose();scene.clear()
+  Object.assign(renderer.shadowMap,{enabled:saved.shadows,type:saved.type});renderer.toneMappingExposure=saved.exposure;renderer.renderLists.dispose()
+ }
+ try{
+ const assets=await openAssets(GAME_VERSION,signal),{manifest}=assets
+ const first=mobile?['city']:['city','53393588','53393598']
+ const names=['course.json','access.json','akari.glb','tower.glb','bayside.glb','structure.glb','equipment.glb',...first.map(z=>'zone_'+z+'.glb')]
+ const total=names.reduce((s,n)=>s+manifest.files[n].bytes,0),got=new Map()
+ const track=n=>v=>{got.set(n,v);progress(.8*[...got.values()].reduce((a,b)=>a+b,0)/total,'下載場景')}
+ const [course,access]=await Promise.all(['course.json','access.json'].map(n=>assets.json(n,track(n))))
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+ look=createLook(scene,renderer)
+ const gate=new RampGate(course,access,{proof:manifest.rampProof})
+ const grid=competition(course)
+ road=street(grid.view,'inner',0,grid.view.rows.length-1);scene.add(road.group)
+ for(let j=0;j<2;j++)for(let i=0;i<20;i++){
+  const a=grid.at(j*.55,(i-9.5)*.54),m=new T.Mesh(new T.BoxGeometry(.54,.018,.56),new T.MeshBasicMaterial({color:(i+j)%2?0x111620:0xf7faf4}))
+  m.position.set(a.x,a.z+.078,-a.y);m.rotation.y=a.yaw+Math.PI/2;scene.add(m)
+ }
+ const reveal=[]
+ async function openZone(id){
+  const start=performance.now(),root=await assets.model('zone_'+id+'.glb',first.includes(id)&&!ready?track('zone_'+id+'.glb'):undefined)
+  mark('parse',start,{id});const t=performance.now()
+  if(disposed){releaseTree(root);throw Error('closed')}
+  look.zone(root)
+  if(ready){
+   // Upload one mesh per frame so that a zone never lands in a single frame.
+   root.traverse(o=>{if(o.isMesh){o.visible=false;reveal.push(o)}})
+   scene.add(root);await renderer.compileAsync(root,camera,scene)
+  }else scene.add(root)
+  mark('prepare',t,{id});return root
+ }
+ let ready=false
+ sectors=new Sectors(manifest.zones,openZone,root=>{for(let i=reveal.length;i--;)if(!reveal[i].parent||root.getObjectById(reveal[i].id))reveal.splice(i,1);releaseTree(root)})
+ const [akari,tower,bayside,structure,equipment]=await Promise.all([...['akari','tower','bayside','structure','equipment'].map(n=>assets.model(n+'.glb',track(n+'.glb'))),sectors.preload(first)])
+ if(signal?.aborted)throw new DOMException('aborted','AbortError')
+ if(sectors.error)throw Error('分區 '+sectors.error+' 載入失敗')
+ look.tower(tower);look.bayside(bayside);gate.bind(bayside);scene.add(tower,bayside,structure,equipment)
+ const models=COLORS.map(c=>look.car(akari,c));scene.add(...models.map(m=>m.body))
+ const lights=Array.from({length:[1,2,4][level]},()=>new T.PointLight(0xffcc83,0,27,1.65)),beam=new T.SpotLight(0xf2fbff,0,58,.42,.7,1.35);scene.add(...lights,beam,beam.target)
+ bayside.traverse(o=>{if(!o.isMesh)return;if(/Louvers|Bolts|Edge_studs/.test(o.name))o.visible=level>0;for(const k of ['map','normalMap','roughnessMap'])if(o.material[k])o.material[k].anisotropy=[1,4,8][level]})
+ const lamps=[...road.lamps]
+ for(const i of [1117,1144,1171,1198,1225,1252,1279,1306,1379]){const [x,y,z,nx,ny]=course.rows[i],u=i>1320?1.82:-1.82;lamps.push(V([x+nx*u,y+ny*u,z],7.63))}
+ for(let i=1330;i<1372;i+=4){const [x,y,z,nx,ny]=course.rows[i];for(const u of [-2.93,2.93])lamps.push(V([x+nx*u,y+ny*u,z],5.64))}
+ let race=grid,mode='Competition',dark=night,high=false,snap=true,acc=0,lapStart=0
+ function theme(n){dark=n;look.theme(n);beam.intensity=n?190:0}
+ // Compile and upload everything now. The accepted build stalled for more than
+ // a second when the bayside materials were first linked in the middle of a lap.
+ const t=performance.now(),hidden=[],culled=[]
+ camera.position.set(-70,30,300);camera.lookAt(0,10,0)
+ scene.traverse(o=>{if(o.isMesh){if(!o.visible){hidden.push(o);o.visible=true}if(o.frustumCulled){culled.push(o);o.frustumCulled=false}}})
+ let done=0
+ for(const n of [!night,night])for(const target of [rearTarget,null]){
+  if(!target&&rearTarget===null&&done%2===0){done++;continue}
+  progress(.82+.045*done++,'編譯材質');theme(n)
+  renderer.setRenderTarget(target)
+  const compiled=renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);await compiled
+  if(signal?.aborted)throw new DOMException('aborted','AbortError')
+  renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(null);await frame()
+ }
+ for(const o of hidden)o.visible=false;for(const o of culled)o.frustumCulled=true
+ gate.setMode('Competition');mark('warmup',t);ready=true;progress(1,'完成')
+ const forward=new T.Vector3(),front=new T.Vector3(),left=new T.Vector3(),pos=new T.Vector3(),dest=new T.Vector3(),aim=new T.Vector3(),rig=new T.Object3D()
+ function pose(){
+  const p=race.p,t=race.t;pos.set(p.x,p.z+.045,-p.y);forward.set(Math.cos(p.yaw),0,-Math.sin(p.yaw))
+  const a=t.sample(p.x+forward.x,p.y-forward.z,p.i),b=t.sample(p.x-forward.x,p.y+forward.z,p.i)
+  front.copy(forward).setY((a.z-b.z)*.5).normalize();left.set(forward.z,0,-forward.x)
+ }
+ pose()
+ return {
+  scene,camera,marks,sectors,gate,COLORS,course,pos,front,left,
+  get race(){return race},get cars(){return race.cars},get length(){return race.L},get mode(){return mode},get night(){return dark},
+  get onLink(){return race.road==='LINK'},get nearRamp(){return !!race.nearRamp},
+  start(next){
+   mode=next==='FreeRoam'?'FreeRoam':'Competition'
+   gate.setMode(mode);race=mode==='FreeRoam'?roam(course,gate):routeFor('Competition',course).create()
+   for(const c of race.cars)Object.assign(c,{best:Infinity,drift:false});lapStart=acc=0;snap=true;pose()
+  },
+  /** Fixed 120 Hz steps; `drive(step)` is asked once per step. */
+  advance(dt,drive,after){
+   acc+=Math.min(.09,dt);const p=race.p
+   while(acc>=step&&p.finish===null){
+    const lap=p.lapCount;race.tick(drive(step));acc-=step;after?.()
+    p.drift=Math.abs(p.slip)>.03
+    if(p.lapCount>lap){p.best=Math.min(p.best,race.state.time-lapStart);lapStart=race.state.time}
+   }
+  },
+  respawn(){race.respawn();snap=true},
+  theme,setNight:theme,snap(){snap=true},
+  view(kind,dt,{stop=false,seat=0,orbit=null}={}){
+   pose();const p=race.p
+   models[0].body.position.copy(pos);models[0].body.lookAt(aim.copy(pos).add(front));models[0].update(p,dt,stop);models[0].body.visible=kind!=='cockpit'
+   for(const c of race.cars.slice(1)){
+    const m=models[c.slot];m.body.visible=mode==='Competition'&&!c.finish;if(!m.body.visible)continue
+    m.body.position.set(c.x,c.z+.045,-c.y);const a=race.at(c.distance+2,c.lateral);m.body.lookAt(a.x,a.z+.045,-a.y);m.update(c,dt,false)
+   }
+   if(orbit!==null){camera.position.set(pos.x+Math.sin(orbit)*7.5,pos.y+2.4,pos.z+Math.cos(orbit)*7.5);camera.lookAt(pos.x,pos.y+.7,pos.z);snap=true}
+   else if(kind==='cockpit'){camera.position.copy(pos).addScaledVector(front,.15).addScaledVector(left,seat);camera.position.y+=1.06;aim.copy(camera.position).addScaledVector(front,28);aim.y-=.65;camera.lookAt(aim);snap=true}
+   else{
+    high=kind==='high';dest.copy(pos).addScaledVector(front,high?-18:-6.9);dest.y+=high?13:2.28;aim.copy(pos).addScaledVector(front,high?20:16);aim.y+=high?1:.93
+    rig.position.copy(dest);rig.lookAt(aim);rig.rotateY(Math.PI)
+    camera.position.lerp(dest,snap?1:1-Math.exp(-10*dt));camera.quaternion.slerp(rig.quaternion,snap?1:1-Math.exp(-12*dt));snap=false
+   }
+   const fov=kind==='cockpit'?64:(high?63:60)+Math.min(9,p.speed*.215);camera.fov+=(fov-camera.fov)*(1-Math.exp(-4*dt));camera.updateProjectionMatrix()
+   beam.position.copy(pos).addScaledVector(front,2.15);beam.position.y+=.6;beam.target.position.copy(pos).addScaledVector(front,13)
+   // Nearest lamps carry the few real lights.
+   const best=lights.map(()=>[Infinity,null])
+   for(const l of lamps){let d=l.distanceToSquared(pos);if(d>=best.at(-1)[0])continue;let i=best.length-1;while(i>0&&best[i-1][0]>d){best[i]=best[i-1];i--}best[i]=[d,l]}
+   const row=p.i-14;lights.forEach((l,i)=>{const b=best[i][1];l.position.copy(b);l.position.y-=1.1;l.color.setHex(row>=1328&&row<=1372?0xbce6ff:0xffcc83);l.intensity=b.y-p.z<6?(dark?19:6):(dark?155:0)})
+   bayside.visible=Math.hypot(p.x-952,p.y+270)<900
+   sectors.update(p,mobile,level===2);const next=reveal.shift();if(next)next.visible=true
+   look.tick(pos,camera)
+  },
+  resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()},
+  dispose
+ }
+ }catch(e){dispose();throw e}
+}

@@ -130,5 +130,5 @@ export function createCockpit(renderer){
   renderer.setRenderTarget(null);
  }
  function draw(){const previous=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=previous}
- return {setAspect,setDriverSide,gauges,updateMirrors,draw,hide(){active=false},scene,camera,mirrors};
+ return {setAspect,setDriverSide,gauges,updateMirrors,draw,hide(){active=false},setFar(far){rearCamera.far=far},scene,camera,mirrors};
 }

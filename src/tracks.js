@@ -1,4 +1,5 @@
 import {CatmullRomCurve3,Vector3} from 'three';
+import {outline} from './c1/outline.js';
 // Fuji geometry is an original simplified centerline based on real-world
 // course topology, not an imported game level or surveyed GPS model.
 // Reference: https://www.fsw.tv/driving/file/licence_text.pdf (course guide p.2).
@@ -13,8 +14,10 @@ const fuji=[
  [-548,.35,65],[-590,.35,8],[-555,.35,-34],[-500,.35,-65],[-534,.35,-103],[-611,.35,-129],[-663,.35,-166],[-674,.35,-199],[-644,.35,-230],[-593,.35,-240]
 ];
 export const TRACKS=[
- {id:'bay',name:'東京灣環狀線',english:'BAY LOOP',kicker:'湾岸環状線　/　01',description:'夜間都市 · 高架環狀線',coords:bay,theme:'city'},
- {id:'fuji',name:'富士國際賽車場',english:'FUJI SPEEDWAY',kicker:'富士スピードウェイ　/　02',description:'真實賽場改編 · 4.563 km',coords:fuji,theme:'circuit',targetLength:4563}
+ {id:'bay',name:'東京灣環狀線',english:'BAY LOOP',kicker:'湾岸環状線　/　01',description:'夜間都市 · 高架環狀線',coords:bay,theme:'city',roadWidth:16.6},
+ {id:'fuji',name:'富士國際賽車場',english:'FUJI SPEEDWAY',kicker:'富士スピードウェイ　/　02',description:'真實賽場改編 · 4.563 km',coords:fuji,theme:'circuit',targetLength:4563,roadWidth:16.6},
+ // C1 has its own surveyed-course physics; this outline only feeds the menu and minimap.
+ {id:'c1',name:'東京 C1 都心環狀線',english:'TOKYO C1',kicker:'都心環状線　/　03',description:'PLATEAU 實景城市 · 4.195 km',coords:outline,theme:'c1',roadWidth:9}
 ];
 export const getTrack=(id)=>TRACKS.find(t=>t.id===id)||TRACKS[0];
 export function createTrackCurve(track){
