@@ -7,8 +7,12 @@ const out=process.argv[2]||'shots',only=process.argv.slice(3);mkdirSync(out,{rec
 const HEADLESS=['--headless=new','--use-angle=d3d11','--enable-gpu']
 const server=process.env.TNR_URL?{url:process.env.TNR_URL,close(){}}:await serve('dist',0,'/tokyo-night-racing/')
 const results=[]
+// Checks are timed against a running game: more browsers than this starve one GPU.
+let free=3;const queue=[]
+const enter=()=>free>0?(free--,Promise.resolve()):new Promise(r=>queue.push(r)),leave=()=>queue.length?queue.shift()():free++
 async function scenario(name,run,opt={}){
  if(only.length&&!only.includes(name))return
+ await enter()
  const b=await launch(null,{width:opt.w||1600,height:opt.h||900,flags:HEADLESS}),fails=[]
  const check=(ok,what)=>{if(!ok)fails.push(what)},shot=async n=>writeFileSync(join(out,name+'-'+n+'.png'),await b.shot())
  const text=id=>b.evaluate(`document.getElementById('${id}').textContent`),click=s=>b.evaluate(`document.querySelector('${s}').click()`)
@@ -25,7 +29,7 @@ async function scenario(name,run,opt={}){
   const own=b.problems.filter(p=>!/kaspersky|favicon/i.test(p));if(!opt.allowErrors)check(!own.length,'console: '+own.slice(0,4).join(' || '))
   const bad=b.requests.filter(([s,u])=>s>=400&&!/kaspersky|favicon/.test(u));if(!opt.allowErrors)check(!bad.length,'http: '+bad.slice(0,3))
  }catch(e){fails.push('crash: '+e.message);await shot('crash').catch(()=>{})}
- results.push([name,fails]);console.log((fails.length?'FAIL ':'ok   ')+name,fails.join(' ; '));await b.close()
+ results.push([name,fails]);console.log((fails.length?'FAIL ':'ok   ')+name,fails.join(' ; '));await b.close();leave()
 }
 const speed=t=>t('speed').then(Number)
 await Promise.all([
@@ -52,6 +56,13 @@ await Promise.all([
   }
   const [a]=await Promise.all([t.evaluate(`new Promise(r=>{document.getElementById('refresh-game').click();r(1)})`)]);await sleep(1800);t.check((await t.evaluate('location.search')).includes('tnr_v=1.4.0'),'cache reload version')
  }),
+ scenario('reload-quality',async t=>{
+  // A new quality rebuilds the session while the menu backdrop keeps rendering.
+  await t.click('input[value=c1]');await t.race();await t.press('Escape');await t.click('#home')
+  await t.click('input[value=low]');await t.race();await t.key('down','KeyW');await sleep(2000);t.check(await speed(t.text)>40,'drives after quality change');await t.key('up','KeyW')
+  await t.press('Escape');await t.click('#home');await t.click('input[value=mobile]');await t.click('#start');await sleep(400);await t.click('#loading-cancel')
+  await t.click('input[value=desktop]');await t.click('input[value=bay]');await t.race();await t.key('down','KeyW');await sleep(2500);t.check(await speed(t.text)>60,'bay after cancelled reload')
+ }),
  scenario('free-roam',async t=>{
   await t.click('input[value=c1]');await t.click('input[value=FreeRoam]');await t.race();t.check((await t.text('lap')).includes('自由'),'roam hud')
   t.check(await t.evaluate(`tnrC1.gate.links.map(l=>l.open).join()`)==='true,false','ramp state')
@@ -63,7 +74,7 @@ await Promise.all([
  scenario('mobile',async t=>{
   await t.click('input[value=mobile]');await t.click('input[value=c1]');await sleep(200);await t.shot('menu');await t.race()
   t.check(await t.visible('touch-controls'),'touch controls');await t.evaluate(`{const b=document.querySelector('[data-drive=boost]');b.setPointerCapture=()=>{};b.dispatchEvent(new PointerEvent('pointerdown',{pointerId:7,button:0,bubbles:true}))}`)
-  await sleep(2500);t.check(await speed(t.text)>60,'nitro latch drives');t.check(await t.evaluate(`document.querySelector('[data-drive=boost]').classList.contains('latched')`),'latched')
+  await t.until(`+document.getElementById('speed').textContent>60`,10000,50).catch(()=>t.check(false,'nitro latch drives'));t.check(await t.evaluate(`document.querySelector('[data-drive=boost]').classList.contains('latched')`),'latched')
   await t.evaluate(`for(const [i,k] of [[8,'brake'],[9,'left']]){const b=document.querySelector('[data-drive='+k+']');b.setPointerCapture=()=>{};b.dispatchEvent(new PointerEvent('pointerdown',{pointerId:i,button:0,bubbles:true}));if(k==='brake')b.dispatchEvent(new PointerEvent('pointerup',{pointerId:i,bubbles:true}))}`)
   await sleep(250);t.check(await t.evaluate('Math.abs(tnrC1.race.p.slip)>.02'),'brake drift');await t.shot('drive');t.check(await t.visible('touch-respawn'),'respawn button')
  },{w:844,h:390,touch:true}),

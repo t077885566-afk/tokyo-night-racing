@@ -1,9 +1,11 @@
 // Minimal Edge/Chrome driver over the DevTools protocol. No dependencies (Node 22+).
 import {spawn} from 'node:child_process'
 import {mkdtempSync,createReadStream,statSync,rmSync} from 'node:fs'
-import {createServer} from 'node:http'
+import {createServer,get} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join,resolve,extname,sep} from 'node:path'
+// Edge may pick a port that fetch() refuses as unsafe, so ask over plain http.
+const getJson=url=>new Promise((ok,no)=>get(url,r=>{let b='';r.setEncoding('utf8');r.on('data',d=>b+=d);r.on('end',()=>{try{ok(JSON.parse(b))}catch(e){no(e)}})}).on('error',no))
 export const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const BROWSER=process.env.BROWSER_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.glb':'model/gltf-binary'}
@@ -29,7 +31,7 @@ export async function launch(url,{width=1936,height=1119,x=0,y=0,flags=[],maximi
  const child=spawn(BROWSER,['--remote-debugging-port=0','--user-data-dir='+dir,'--no-first-run','--no-default-browser-check','--disable-sync','--disable-extensions','--force-device-scale-factor=1',`--window-size=${width},${height}`,`--window-position=${x},${y}`,...(maximized?['--start-maximized']:[]),...flags,'about:blank'],{stdio:['ignore','ignore','pipe']})
  const ws=await new Promise((ok,no)=>{let b='';const t=setTimeout(()=>no(Error('browser did not start')),30000);child.stderr.on('data',d=>{b+=d;const m=/DevTools listening on (ws:\S+)/.exec(b);if(m){clearTimeout(t);ok(m[1])}})})
  const port=new URL(ws).port
- const page=(await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t=>t.type==='page')
+ const page=(await getJson(`http://127.0.0.1:${port}/json`)).find(t=>t.type==='page')
  const sock=new WebSocket(page.webSocketDebuggerUrl);await new Promise(r=>sock.onopen=r)
  let id=0;const wait=new Map(),subs=new Map(),problems=[],requests=[]
  sock.onmessage=m=>{const d=JSON.parse(m.data);if(d.id){const w=wait.get(d.id);wait.delete(d.id);d.error?w[1](Error(d.error.message)):w[0](d.result)}else for(const f of subs.get(d.method)||[])f(d.params)}

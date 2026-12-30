@@ -13,7 +13,7 @@ export class Sectors {
    obj.visible=entry.visible;entry.obj=obj
    this.log.push({event:'load',id,ms:Math.round(this.clock()-entry.start)})
    return obj
-  }).catch(e=>{this.error=id;this.cache.delete(id);console.error(e)})
+  }).catch(e=>{this.error=id;this.cache.delete(id);if(e?.name!=='AbortError')console.error(e)})
   return entry.promise
  }
  preload(ids){return Promise.all([...new Set(ids)].map(id=>this.load(id)))}
