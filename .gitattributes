@@ -1,0 +1,4 @@
+
+# Binary and hashed C1 assets must keep their exact bytes.
+public/assets/** -text
+data/c1/** -text
