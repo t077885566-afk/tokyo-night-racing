@@ -1,10 +1,13 @@
-import {driverSeatLayout} from '../cockpit.js'
+import {eyeSide,GLASS} from './cabin.js'
+import {loadMirrors,bindMirrorControls} from '../mirrors.js'
 import {createBench} from './bench.js'
 /** Connects the C1 session to the menu, HUD and input of the main game. */
 export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,state,syncDevice,indicators}){
  const $=id=>document.getElementById(id),params=new URLSearchParams(location.search)
  const blocked=!!window.TNR_OFFLINE||location.protocol==='file:'
- let session=null,abort=null,built=''
+ const mirrors=loadMirrors(),clock=t=>Number.isFinite(t)?Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0'):'--'
+ bindMirrorControls($('mirror-options'),mirrors)
+ let session=null,abort=null,built='',seated=''
  const choice={mode:'Competition',time:'night',quality:'medium'}
  const allowed={mode:['Competition','FreeRoam'],time:['night','day'],quality:['low','medium','high']}
  for(const k of Object.keys(choice)){
@@ -25,9 +28,9 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
   try{
    const {createC1}=await import('./session.js')
    renderer.setPixelRatio(ratio(mobile()))
-   const next=await createC1(renderer,{quality:choice.quality,night:choice.time==='night',mobile:mobile(),signal:control.signal,progress,rearTarget:cockpit.mirrors[0].rt})
+   const next=await createC1(renderer,{quality:choice.quality,night:choice.time==='night',mobile:mobile(),signal:control.signal,progress,mirrors:cockpit.mirrors})
    if(control.signal.aborted){next.dispose();return}
-   session=next;built=want();abort=null;cockpit.setFar(1800);syncDevice();$('loading').classList.add('hidden');then()
+   session=next;seated='';built=want();abort=null;cockpit.setFar(1800);syncDevice();$('loading').classList.add('hidden');then()
   }catch(e){
    if(control.signal.aborted)return
    abort=null;control.abort();syncDevice();console.warn('C1 load failed',e) // also stops the remaining downloads
@@ -44,7 +47,7 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
   get roaming(){return session?.mode==='FreeRoam'},
   start(){session.start(choice.mode);session.theme(choice.time==='night')},
   toggleNight(){if(!session)return;choice.time=session.night?'day':'night';session.theme(choice.time==='night');sync();try{localStorage.setItem('tnr.c1.time',choice.time)}catch{}},
-  syncHud(){for(const id of ['touch-respawn','touch-night'])$(id).hidden=!session},
+  syncHud(){for(const id of ['touch-respawn','touch-night'])$(id).hidden=!session;$('mirror-options').hidden=!session;if(!session)game.classList.remove('cabin-view')},
   update(dt){
    const p=session.race.p,m=mobile(),a=assist()
    session.advance(dt,step=>{if(bench)return session.race.pilot();if(m)a.step(step,{steer:raw().steer,speed:p.speed,energy:p.boost});return drive()},()=>{if(m)a.finishFrame(p.boost)})
@@ -53,15 +56,17 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
   hint(){if(session.sectors.error)return '分區 '+session.sectors.error+' 載入失敗，行駛不受影響';if(session.race.p.ghost)return '重生保護';if(session.mode!=='FreeRoam')return '';return session.onLink?'支線':session.nearRamp?'靠左進入支線':'自由行駛'},
   render(dt){
    const {mode,view,driverSide}=state(),menu=mode==='menu',inside=view==='cockpit'&&!menu,p=session.race.p,d=mode==='race'&&!bench?drive():{}
-   const seat=driverSeatLayout(driverSide).lateral
+   const seat=eyeSide(driverSide),cabin=session.cabin
    session.view(menu?'low':view,mode==='pause'?0:dt,{stop:!!(p.gear==='R'?d.accel:d.brake),seat,orbit:menu?performance.now()*.00012:null})
-   game.classList.toggle('cockpit-view',inside)
+   game.classList.toggle('cockpit-view',inside);game.classList.toggle('cabin-view',inside)
    if(inside){
-    cockpit.gauges(p,d.steer||0,dt)
+    if(seated!==driverSide){seated=driverSide;cabin.seat(driverSide)}
+    const roam=session.mode==='FreeRoam';cabin.setMode(mirrors.mode)
+    cabin.gauges(p,{lap:roam?'自由':Math.min(3,p.lapCount+1)+'/3',title:roam?'FREE ROAM':'TOKYO C1',time:clock(session.race.state?.time??0),best:clock(p.best),place:roam?0:session.race.ranking().indexOf(p)+1},dt)
     const auto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false
-    if(session.mirrorsReady)cockpit.updateMirrors(session.scene,session.pos,forward(),session.left,dt);renderer.shadowMap.autoUpdate=auto
+    if(session.mirrorsReady&&mirrors.mode!=='off')cockpit.updateMirrors(session.scene,session.pos,forward(),session.left,dt,{settings:mirrors,shape:GLASS});renderer.shadowMap.autoUpdate=auto
    }else cockpit.hide()
-   renderer.render(session.scene,session.camera);if(inside)cockpit.draw()
+   renderer.render(session.scene,session.camera);if(inside)session.drawCabin()
   },
   bench:bench&&{tick(now,mode){if(!session)return;if(mode==='race')bench.frame(now);if(mode==='finish'&&!window.tnrBench)bench.finish({quality:choice.quality,time:choice.time,finish:session.race.p.finish,ranking:session.race.ranking().map(c=>[c.name,c.finish]),marks:session.marks,sectors:session.sectors.log})}}
  }

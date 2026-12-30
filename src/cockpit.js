@@ -2,12 +2,18 @@ import * as T from 'three';
 
 // A cockpit-only scene keeps the interior fixed to the driver's eye while the
 // main camera, physics and external car models stay in world space.
-export function mirrorPose(position, tangent, left, kind) {
+// `trim` turns a mirror from its default aim: degrees, positive to the car's left and up.
+export function mirrorPose(position, tangent, left, kind, trim) {
   const side=kind==='left'?1:kind==='right'?-1:0;
   return {
     position:position.clone().addScaledVector(tangent,-2.25).addScaledVector(left,side*1.05).add(new T.Vector3(0,1.55,0)),
-    direction:tangent.clone().negate().addScaledVector(left,side*.28).normalize(),
+    direction:turn(tangent.clone().negate().addScaledVector(left,side*.28).normalize(),trim),
   };
+}
+function turn(direction,trim){
+  if(!trim||!trim.yaw&&!trim.pitch)return direction;
+  const up=new T.Vector3(0,1,0);direction.applyAxisAngle(up,-trim.yaw*Math.PI/180);
+  return direction.applyAxisAngle(direction.clone().cross(up).normalize(),trim.pitch*Math.PI/180);
 }
 export const steeringWheelTarget=(steer)=>steer*.7;
 // Track-left is positive, whereas screen-left is negative.
@@ -121,12 +127,12 @@ export function createCockpit(renderer){
   ctx.fillStyle=car.impact>0?'#ff7a72':'#eabf68';ctx.font='bold 17px sans-serif';ctx.fillText(car.drift?'DRIFT':car.impact>0?'IMPACT':'',25,192);
   gaugeTex.needsUpdate=true;
  }
- function updateMirrors(world,position,tangent,left,dt){
+ function updateMirrors(world,position,tangent,left,dt,{settings,shape}={}){
   mirrorTimer+=dt;
   let count=0;if(!active){active=true;count=3;mirrorTimer=0}else if(mirrorTimer>=1/18){count=1;mirrorTimer=0}
   for(let i=0;i<count;i++){
-    const m=mirrors[mirrorIndex++%mirrors.length],pose=mirrorPose(position,tangent,left,m.kind);
-    rearCamera.position.copy(pose.position);rearCamera.lookAt(pose.position.clone().add(pose.direction));rearCamera.aspect=m.rt.width/m.rt.height;rearCamera.fov=m.kind==='center'?66:73;rearCamera.updateProjectionMatrix();
+    const m=mirrors[mirrorIndex++%mirrors.length],pose=mirrorPose(position,tangent,left,m.kind,settings?.[m.kind]);
+    rearCamera.position.copy(pose.position);rearCamera.lookAt(pose.position.clone().add(pose.direction));rearCamera.aspect=shape?.[m.kind].aspect??m.rt.width/m.rt.height;rearCamera.fov=(shape?.[m.kind].fov??(m.kind==='center'?66:73))*(shape?settings?.zoom??1:1);rearCamera.updateProjectionMatrix();
     renderer.setRenderTarget(m.rt);renderer.render(world,rearCamera);
   }
   renderer.setRenderTarget(null);

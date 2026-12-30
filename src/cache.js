@@ -1,7 +1,7 @@
 // The normal browser HTTP cache cannot be erased by page JavaScript.
 // Use an origin-scoped game cache prefix and a unique navigation URL instead.
 export const GAME_CACHE_PREFIX='tokyo-night-racing-';
-export const GAME_VERSION='1.4.3';
+export const GAME_VERSION='1.4.4';
 export function freshGameURL(href,now=Date.now()){
  const url=new URL(href);
  if(url.protocol!=='https:'&&url.protocol!=='http:')return null;
