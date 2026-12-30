@@ -21,5 +21,5 @@ export async function openAssets(version,signal,base=new URL('assets/c1/',docume
   if(b.byteLength!==info.bytes)throw Error(name+' 內容不完整')
   return b
  }
- return {manifest,json:async(n,p)=>parse(await file(n,p)),model:async(n,p)=>(await loader.parseAsync(await file(n,p),'')).scene}
+ return {manifest,bytes:file,json:async(n,p)=>parse(await file(n,p)),model:async(n,p)=>(await loader.parseAsync(await file(n,p),'')).scene}
 }

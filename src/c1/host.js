@@ -52,14 +52,14 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
   },
   hint(){if(session.sectors.error)return '分區 '+session.sectors.error+' 載入失敗，行駛不受影響';if(session.race.p.ghost)return '重生保護';if(session.mode!=='FreeRoam')return '';return session.onLink?'支線':session.nearRamp?'靠左進入支線':'自由行駛'},
   render(dt){
-   const {mode,view,driverSide}=state(),menu=mode==='menu',inside=view===1&&!menu,p=session.race.p,d=mode==='race'&&!bench?drive():{}
+   const {mode,view,driverSide}=state(),menu=mode==='menu',inside=view==='cockpit'&&!menu,p=session.race.p,d=mode==='race'&&!bench?drive():{}
    const seat=driverSeatLayout(driverSide).lateral
-   session.view(inside?'cockpit':view===2?'high':'low',mode==='pause'?0:dt,{stop:!!d.brake,seat,orbit:menu?performance.now()*.00012:null})
+   session.view(menu?'low':view,mode==='pause'?0:dt,{stop:!!(p.gear==='R'?d.accel:d.brake),seat,orbit:menu?performance.now()*.00012:null})
    game.classList.toggle('cockpit-view',inside)
    if(inside){
     cockpit.gauges(p,d.steer||0,dt)
     const auto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false
-    cockpit.updateMirrors(session.scene,session.pos,forward(),session.left,dt);renderer.shadowMap.autoUpdate=auto
+    if(session.mirrorsReady)cockpit.updateMirrors(session.scene,session.pos,forward(),session.left,dt);renderer.shadowMap.autoUpdate=auto
    }else cockpit.hide()
    renderer.render(session.scene,session.camera);if(inside)cockpit.draw()
   },

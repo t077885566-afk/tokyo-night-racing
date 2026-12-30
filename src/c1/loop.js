@@ -1,3 +1,4 @@
+import {shift,reverseSpeed,REVERSE_MAX} from '../gearbox.js'
 export const carSize={length:4.4,width:1.88,wheelbase:2.64};
 export const step=1/120;
 const {sin,cos,atan,atan2,tan,hypot,abs,min,max,exp}=Math;
@@ -46,19 +47,37 @@ export function road(input,width){
    const excess=abs(c.lateral)-c.half;
    if(excess<=-.003)break;
    if(!hit){
-    const heading=sample(p.x,p.y,p.i).angle,delta=wrap(p.yaw-heading);
+    let heading=sample(p.x,p.y,p.i).angle,delta=wrap(p.yaw-heading);
+    if(p.speed<0){
+     // Backing into a wall stops the car against it instead of turning it.
+     if(!p.impact)p.hits++;
+     p.speed=max(p.speed,-REVERSE_MAX*abs(cos(delta)));p.impact=.17;hit=true
+    }else{
+    if(cos(delta)<0){heading+=Math.PI;delta=wrap(delta-Math.PI)} // facing the wrong way
     if(!p.impact){p.hits++;p.speed*=max(.32,.9-.65*abs(sin(delta)))}
     p.impact=.17; p.yaw=heading+delta*.18;p.slip*=.15;hit=true;
     continue
+    }
    }
    const shift=Math.sign(c.lateral)*(excess+.012);
    p.x+=sin(c.angle)*shift;p.y-=cos(c.angle)*shift
   }
   if(hit)p.speed*=exp(-.82*step)
  }
+ // Same bicycle model with a signed speed: no nitro, no drift.
+ function back(p,input,turn,dt){
+  p.steer+=(turn*.52/(1+(p.speed/8.3)**2)-p.steer)*(1-exp(-dt*(turn?8:12)));
+  p.boost=clamp(p.boost+dt*4,0,100);p.impact=max(0,p.impact-dt);p.slip=0;
+  p.speed=reverseSpeed(p.speed,input,dt);
+  if(!p.speed)return;
+  const beta=atan(.5*tan(p.steer)),dyaw=p.speed*cos(beta)*tan(p.steer)/carSize.wheelbase*dt,course=p.yaw+dyaw/2+beta;
+  p.x+=p.speed*dt*cos(course);p.y+=p.speed*dt*sin(course);p.yaw=wrap(p.yaw+dyaw);
+  clearWalls(p);Object.assign(p,sample(p.x,p.y,p.i))
+ }
  function tick(p,input,dt=step){
   if(p.done)return;
   const turn=clamp(input.steer||0,-1,1);
+  if(shift(p,input,dt))return back(p,input,turn,dt);
   const limit=.52/(1+(p.speed/8.3)**2);
   p.steer+=(turn*limit-p.steer)*(1-exp(-dt*(turn?8:12)));
   const drifting=input.drift&&p.speed>12;

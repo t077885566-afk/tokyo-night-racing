@@ -1,8 +1,10 @@
 // Sky, light, facade and car materials of the accepted Phase4A2a look.
 import * as T from 'three'
+import {facadeMaterial,plantMaterial} from './facade.js'
+import {groundMaterial,paintMaterial,waterMaterial,bankMaterial,treeMaterial,treeGeometry,releaseGrain} from './ground.js'
 const vec=(...a)=>new T.Vector3(...a)
-export function createLook(scene,renderer){
- const walls=new Set(),iron=new Set(),glow=new Set(),owned=[],keep=x=>(owned.push(x),x)
+export function createLook(scene,renderer,level=1){
+ const iron=new Set(),glow=new Set(),owned=[],keep=x=>(owned.push(x),x)
  const sun=new T.DirectionalLight(0xfff0d6,2.2),hemi=new T.HemisphereLight(0xe3f0ff,0x9e8274,1.9)
  sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{left:-54,right:54,top:54,bottom:-54,near:2,far:260});sun.shadow.camera.updateProjectionMatrix()
@@ -33,44 +35,16 @@ export function createLook(scene,renderer){
  #include <colorspace_fragment>
  }`})))
  sky.frustumCulled=false;scene.add(sky)
- let seed=47;const rand=()=>(seed=seed*16807%2147483647)/2147483647
  function texture(c){const t=keep(new T.CanvasTexture(c));t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
- const styles=['#7593a7','#c1bdb7','#e1e1de','#514e4f','#a4998b','#74919d'].map((color,i)=>{
-  const cs=[0,1].map(()=>{const c=document.createElement('canvas');c.width=512;c.height=1024;return c}),[a,e]=cs.map(c=>c.getContext('2d'))
-  a.fillStyle=color;a.fillRect(0,0,512,1024);e.fillStyle='black';e.fillRect(0,0,512,1024)
-  for(let j=0;j<16;j++)for(let k=0;k<8;k++){
-   const x=k*64,y=j*64,h=[56,38,44,46,38,58][i],w=[61,57,43,52,47,60][i],u=x+(64-w)/2,v=y+4
-   a.fillStyle='#0003';a.fillRect(x,y,64,3);a.fillRect(x,y,1,64);a.fillStyle='#1c2833';a.fillRect(u,v,w,h)
-   const grad=a.createLinearGradient(0,v,0,v+h),lit=rand()
-   grad.addColorStop(0,['#364656','#253744','#526270'][j%3]);grad.addColorStop(1,lit>.76?'#9bb6c6':'#53738a')
-   a.fillStyle=grad;a.fillRect(u+2,v+2,w-4,h-4)
-   if(lit>.59){e.fillStyle=rand()>.5?'#fbd393':'#b6daff';e.globalAlpha=.32+rand()*.65;e.fillRect(u+3,v+4,w-6,h-7)}
-   for(const g of [a,e]){
-    g.globalAlpha=1;g.fillStyle=g===e?'black':'#182737';g.fillRect(x+31,v,2,h);g.fillRect(u,v+10,w,2)
-    if(lit<.31){g.fillStyle=g===a?'#87929b':'#000';g.fillRect(u,v,w,19)}
-    if(i===4||i===3){g.fillStyle=g===a?'#262e35':'#000';g.fillRect(x,y+35,64,4);g.fillRect(x,y+49,64,4)}
-   }
-  }
-  const m=keep(new T.MeshStandardMaterial({map:texture(cs[0]),emissiveMap:texture(cs[1]),emissive:0xffffff,emissiveIntensity:0,roughness:i%5===0?.24:.47,metalness:i%5===0?.52:.16,side:T.DoubleSide}))
-  // UV and ground darkening follow from world position, so the GLB carries neither.
-  m.onBeforeCompile=s=>{
-   s.vertexShader='varying float vGroundShade;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
-    vec3 wallAt=(modelMatrix*vec4(position,1.)).xyz;
-    vMapUv=vEmissiveMapUv=vec2((abs(normal.z)>.7?wallAt.x:wallAt.z)/19.2,wallAt.y/56.);
-    vGroundShade=.57+.43*clamp(wallAt.y/33.,0.,1.);`)
-   s.fragmentShader='varying float vGroundShade;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=vGroundShade;')
-  }
-  m.customProgramCacheKey=()=>'c1-wall';walls.add(m);return m
- })
- const roof=keep(new T.MeshStandardMaterial({color:0x9c9b96,side:T.DoubleSide})),building=[...styles,roof]
- const shared=new Set(building)
+ const facade=keep(facadeMaterial(level===2?1024:512,[1,4,8][level])),kit=keep(plantMaterial(facade.night)),water=waterMaterial(),paint=keep(paintMaterial(facade.night)),bank=keep(bankMaterial()),leaves=keep(treeMaterial(facade.night)),crown=keep(treeGeometry([14,22,28][level])),swap={Paint:paint,Water:keep(water.material),Bank:bank},shared=new Set([facade.material,kit,paint,water.material,bank,leaves])
  const plateMap=(()=>{const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle='#eeeeea';x.fillRect(0,0,512,256);x.fillStyle='#163428';x.textAlign='center';x.font='bold 64px sans-serif';x.fillText('品川  330',256,78);x.font='bold 145px monospace';x.fillText('41-95',256,220);return texture(c)})()
  const shadowMap=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,14,64,64,64);g.addColorStop(0,'rgba(0,0,0,.88)');g.addColorStop(.62,'rgba(0,0,0,.64)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return keep(new T.CanvasTexture(c))})()
  function zone(root){
   root.traverse(o=>{
    if(!o.isMesh)return
-   const wall=/^bldg_\d+__(\d)$/.exec(o.name)
-   if(wall){o.material.dispose();o.material=building[+wall[1]];o.receiveShadow=true}
+   if(o.name.startsWith('bldg')){o.material.dispose();o.material=facade.material;o.receiveShadow=true}
+   else if(o.name.startsWith('Ground')){const old=o.material;o.material=groundMaterial(old.map,facade.night);old.dispose();o.receiveShadow=true;o.renderOrder=2}
+   else if(swap[o.name.split('_')[0]]){o.material.dispose();o.material=swap[o.name.split('_')[0]];o.receiveShadow=true;o.renderOrder=3}
    else if(o.name.startsWith('tran'))o.material.color.setHex(0x53657a)
    else if(o.name.startsWith('brid'))o.material.color.setHex(0x82939e)
   })
@@ -102,7 +76,19 @@ export function createLook(scene,renderer){
    if(m.name==='Asphalt'||m.name==='Concrete')m.normalScale.setScalar(.62)
   })
  }
- function tower(root){root.traverse(o=>{if(o.isMesh&&['Red','Ivory'].includes(o.material.name)){o.material.emissive.setHex(o.material.name==='Red'?0xff4407:0xffaa33);iron.add(o.material)}})}
+ function tower(root){
+  // The building between the legs shares the ivory steel; below 24 m it gets walls and windows.
+  let done;root.traverse(o=>{if(!o.isMesh||o.material.name!=='Ivory'||done===o.material)return;done=o.material;done.onBeforeCompile=s=>{
+   s.uniforms.night=facade.night;s.vertexShader='varying vec3 vSpot,vSide;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSpot=(modelMatrix*vec4(position,1.)).xyz-vec3(modelMatrix[3]);vSide=normal;')
+   s.fragmentShader='uniform float night;varying vec3 vSpot,vSide;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`if(vSpot.y<24.){
+    totalEmissiveRadiance=vec3(0.);diffuseColor.rgb=vec3(.5,.49,.46);
+    if(abs(vSide.y)<.5){vec2 q=vec2(dot(vSpot.xz,normalize(vec2(-vSide.z,vSide.x)))/3.,vSpot.y/4.6),w=fwidth(q)+.004,e=abs(fract(q)-.5);float pane=smoothstep(.46+w.x,.46-w.x,e.x)*smoothstep(.3+w.y,.3-w.y,e.y);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.08,.1),pane);float on=fract(sin(dot(floor(q),vec2(12.9,78.2)))*437.5);totalEmissiveRadiance=vec3(1.,.82,.58)*pane*night*(.1+.6*step(.45,on));}
+    else diffuseColor.rgb*=.55;
+   }`)};done.customProgramCacheKey=()=>'c1-tower'})
+  root.traverse(o=>{if(o.isMesh&&['Red','Ivory'].includes(o.material.name)){o.material.emissive.setHex(o.material.name==='Red'?0xff4407:0xffaa33);iron.add(o.material)}})
+ }
+ const reverseGeo=keep(new T.PlaneGeometry(.17,.06)),reverseMat=keep(new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}))
  function car(source,color){
   const body=new T.Group(),t=source.clone(),spin=[],turn=[];let brake,steering
   const shade=new T.Mesh(keep(new T.PlaneGeometry(3.38,6.4)),keep(new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false})));shade.position.y=.035;shade.rotation.x=-Math.PI/2
@@ -114,18 +100,20 @@ export function createLook(scene,renderer){
    if(o.material.name==='Lacquer'){o.material=keep(o.material.clone());o.material.color.setHex(color);o.material.roughness=.255}
    if(o.material.name==='Led')brake=o.material=keep(o.material.clone())
   })
-  return {body,update(p,dt,stop){for(const o of turn)o.rotation.y=p.steer;for(const o of spin)o.rotation.x+=p.speed*dt/.342;if(steering)steering.rotation.z=p.steer*9;if(brake)brake.emissiveIntensity=stop?6:1.7}}
+  // Hidden meshes are still compiled during loading, so R never stalls a frame.
+  const lamps=[-.5,.5].map(x=>{const m=new T.Mesh(reverseGeo,reverseMat);m.rotation.y=Math.PI;m.position.set(x,.47,-2.235);m.visible=false;t.add(m);return m})
+  return {body,update(p,dt,stop){for(const l of lamps)l.visible=p.gear==='R';for(const o of turn)o.rotation.y=p.steer;for(const o of spin)o.rotation.x+=p.speed*dt/.342;if(steering)steering.rotation.z=p.steer*9;if(brake)brake.emissiveIntensity=stop?6:1.7}}
  }
  function theme(n){
   scene.environment=env[+n];scene.environmentIntensity=n?.32:.74;sky.material.uniforms.dark.value=+n
   scene.background=new T.Color(n?0x101c36:0xc0d9e8);scene.fog=new T.FogExp2(n?0x1a3158:0xbcd1e5,n?.00155:.00118)
   renderer.toneMappingExposure=n?1.12:1.04
   sun.intensity=n?.22:2.65;sun.color.setHex(n?0x91adff:0xfff0d6);sun.castShadow=!n;hemi.intensity=n?.43:1.8
-  for(const m of walls)m.emissiveIntensity=n?1.09:0
+  facade.night.value=+n
   for(const m of iron)m.emissiveIntensity=n?2.4:0
   for(const m of glow)m.emissiveIntensity=m.userData.base*(n?1.45:.42)
  }
- return {zone,bayside,tower,car,theme,isShared:m=>shared.has(m),
-  tick(p,cam){sky.position.copy(cam.position);sun.target.position.copy(p);sun.position.copy(p).add(vec(-64,82,37))},
-  dispose(){sun.shadow.map?.dispose();for(const x of owned)x.dispose()}}
+ return {zone,plant:kit,leaves,crown,bayside,tower,car,theme,isShared:m=>shared.has(m),
+  tick(p,cam){water.time.value=performance.now()/1000%3600;sky.position.copy(cam.position);sun.target.position.copy(p);sun.position.copy(p).add(vec(-64,82,37))},
+  dispose(){releaseGrain();sun.shadow.map?.dispose();for(const x of owned)x.dispose()}}
 }

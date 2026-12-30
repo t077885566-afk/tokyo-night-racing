@@ -8,6 +8,8 @@ import {roam} from './roam.js'
 import {Sectors} from './stream.js'
 import {street,V} from './street.js'
 import {createLook} from './look.js'
+import {plant} from './facade.js'
+import {wrongWay} from '../gearbox.js'
 export const QUALITY=['low','medium','high']
 const COLORS=[0xcb122b,0x2985ff,0xffc725,0x16c496,0xb96afb,0xededeb]
 const frame=()=>new Promise(r=>setTimeout(r,0))
@@ -29,12 +31,12 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  try{
  const assets=await openAssets(GAME_VERSION,signal),{manifest}=assets
  const first=mobile?['city']:['city','53393588','53393598']
- const names=['course.json','access.json','akari.glb','tower.glb','bayside.glb','structure.glb','equipment.glb',...first.map(z=>'zone_'+z+'.glb')]
+ const names=['course.json','access.json','akari.glb','tower.glb','bayside.glb','structure.glb','equipment.glb',...first.flatMap(z=>['zone_'+z+'.glb','kit_'+z+'.bin','trees_'+z+'.bin'])]
  const total=names.reduce((s,n)=>s+manifest.files[n].bytes,0),got=new Map()
  const track=n=>v=>{got.set(n,v);progress(.8*[...got.values()].reduce((a,b)=>a+b,0)/total,'下載場景')}
  const [course,access]=await Promise.all(['course.json','access.json'].map(n=>assets.json(n,track(n))))
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- look=createLook(scene,renderer)
+ look=createLook(scene,renderer,level)
  const gate=new RampGate(course,access,{proof:manifest.rampProof})
  const grid=competition(course)
  road=street(grid.view,'inner',0,grid.view.rows.length-1);scene.add(road.group)
@@ -42,12 +44,13 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
   const a=grid.at(j*.55,(i-9.5)*.54),m=new T.Mesh(new T.BoxGeometry(.54,.018,.56),new T.MeshBasicMaterial({color:(i+j)%2?0x111620:0xf7faf4}))
   m.position.set(a.x,a.z+.078,-a.y);m.rotation.y=a.yaw+Math.PI/2;scene.add(m)
  }
- const reveal=[]
+ const reveal=[],reach=[[70,200],[130,360],[190,460]][mobile?0:level]
  async function openZone(id){
-  const start=performance.now(),root=await assets.model('zone_'+id+'.glb',first.includes(id)&&!ready?track('zone_'+id+'.glb'):undefined)
+  const start=performance.now(),watch=n=>first.includes(id)&&!ready?track(n):undefined
+  const [root,kit,trees]=await Promise.all([assets.model('zone_'+id+'.glb',watch('zone_'+id+'.glb')),assets.bytes('kit_'+id+'.bin',watch('kit_'+id+'.bin')),assets.bytes('trees_'+id+'.bin',watch('trees_'+id+'.bin'))])
   mark('parse',start,{id});const t=performance.now()
   if(disposed){releaseTree(root);throw Error('closed')}
-  look.zone(root)
+  look.zone(root);for(const p of [plant(kit,look.plant),plant(trees,look.leaves,look.crown)]){root.add(p);if(ready)p.userData.lod(camera.position,...reach)}
   if(ready){
    // Upload one mesh per frame so that a zone never lands in a single frame.
    root.traverse(o=>{if(o.isMesh){o.visible=false;reveal.push(o)}})
@@ -67,22 +70,25 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  const lamps=[...road.lamps]
  for(const i of [1117,1144,1171,1198,1225,1252,1279,1306,1379]){const [x,y,z,nx,ny]=course.rows[i],u=i>1320?1.82:-1.82;lamps.push(V([x+nx*u,y+ny*u,z],7.63))}
  for(let i=1330;i<1372;i+=4){const [x,y,z,nx,ny]=course.rows[i];for(const u of [-2.93,2.93])lamps.push(V([x+nx*u,y+ny*u,z],5.64))}
- let race=grid,mode='Competition',dark=night,high=false,snap=true,acc=0,lapStart=0
+ let race=grid,mode='Competition',dark=night,high=false,snap=true,acc=0,lapStart=0,shown=''
  function theme(n){dark=n;look.theme(n);beam.intensity=n?190:0}
  // Compile and upload everything now. The accepted build stalled for more than
  // a second when the bayside materials were first linked in the middle of a lap.
  const t=performance.now(),hidden=[],culled=[]
  camera.position.set(-70,30,300);camera.lookAt(0,10,0)
  scene.traverse(o=>{if(o.isMesh){if(!o.visible){hidden.push(o);o.visible=true}if(o.frustumCulled){culled.push(o);o.frustumCulled=false}}})
- let done=0
- for(const n of [!night,night])for(const target of [rearTarget,null]){
-  if(!target&&rearTarget===null&&done%2===0){done++;continue}
-  progress(.82+.045*done++,'編譯材質');theme(n)
-  renderer.setRenderTarget(target)
-  const compiled=renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);await compiled
-  if(signal?.aborted)throw new DOMException('aborted','AbortError')
-  renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(null);await frame()
- }
+ // Buffers upload whole whatever the count, so one instance per cell is enough here.
+ const counts=[];scene.traverse(o=>{if(o.name==='Plant'){counts.push([o.geometry,o.geometry.instanceCount]);o.geometry.instanceCount=1}})
+ const states=[!night,night].flatMap(n=>(rearTarget?[rearTarget,null]:[null]).map(target=>[n,target]))
+ // Start every variant first: the driver links them in parallel. The mirror variants may
+ // finish after the race has begun; mirrors stay dark until then (see mirrorsReady).
+ progress(.82,'編譯材質');let mirrorsReady=!rearTarget
+ const link=target=>Promise.all([!night,night].map(n=>{theme(n);renderer.setRenderTarget(target);const c=renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);return c}))
+ await link(null);mark('link',t)
+ if(signal?.aborted)throw new DOMException('aborted','AbortError')
+ for(const [i,n] of [!night,night].entries()){const d=performance.now();progress(.92+.04*i,'上傳貼圖');theme(n);renderer.render(scene,camera);await frame();mark('first draw',d)}
+ if(rearTarget){link(rearTarget).then(()=>{mirrorsReady=true},()=>{});theme(night)}
+ for(const [g,n] of counts)g.instanceCount=n
  for(const o of hidden)o.visible=false;for(const o of culled)o.frustumCulled=true
  gate.setMode('Competition');mark('warmup',t);ready=true;progress(1,'完成')
  const forward=new T.Vector3(),front=new T.Vector3(),left=new T.Vector3(),pos=new T.Vector3(),dest=new T.Vector3(),aim=new T.Vector3(),rig=new T.Object3D()
@@ -95,7 +101,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  return {
   scene,camera,marks,sectors,gate,COLORS,course,pos,front,left,
   get race(){return race},get cars(){return race.cars},get length(){return race.L},get mode(){return mode},get night(){return dark},
-  get onLink(){return race.road==='LINK'},get nearRamp(){return !!race.nearRamp},
+  get onLink(){return race.road==='LINK'},get nearRamp(){return !!race.nearRamp},get mirrorsReady(){return mirrorsReady},
   start(next){
    mode=next==='FreeRoam'?'FreeRoam':'Competition'
    gate.setMode(mode);race=mode==='FreeRoam'?roam(course,gate):routeFor('Competition',course).create()
@@ -107,6 +113,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
    while(acc>=step&&p.finish===null){
     const lap=p.lapCount;race.tick(drive(step));acc-=step;after?.()
     p.drift=Math.abs(p.slip)>.03
+    const facing=Math.cos(p.yaw-(p.angle??p.yaw));wrongWay(p,p.speed*facing,facing,step)
     if(p.lapCount>lap){p.best=Math.min(p.best,race.state.time-lapStart);lapStart=race.state.time}
    }
   },
@@ -121,12 +128,14 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
    }
    if(orbit!==null){camera.position.set(pos.x+Math.sin(orbit)*7.5,pos.y+2.4,pos.z+Math.cos(orbit)*7.5);camera.lookAt(pos.x,pos.y+.7,pos.z);snap=true}
    else if(kind==='cockpit'){camera.position.copy(pos).addScaledVector(front,.15).addScaledVector(left,seat);camera.position.y+=1.06;aim.copy(camera.position).addScaledVector(front,28);aim.y-=.65;camera.lookAt(aim);snap=true}
+   else if(kind==='hood'){camera.position.copy(pos).addScaledVector(front,.72);camera.position.y+=1.12;aim.copy(camera.position).addScaledVector(front,28);aim.y-=1.6;camera.lookAt(aim);snap=true}
    else{
     high=kind==='high';dest.copy(pos).addScaledVector(front,high?-18:-6.9);dest.y+=high?13:2.28;aim.copy(pos).addScaledVector(front,high?20:16);aim.y+=high?1:.93
     rig.position.copy(dest);rig.lookAt(aim);rig.rotateY(Math.PI)
     camera.position.lerp(dest,snap?1:1-Math.exp(-10*dt));camera.quaternion.slerp(rig.quaternion,snap?1:1-Math.exp(-12*dt));snap=false
    }
-   const fov=kind==='cockpit'?64:(high?63:60)+Math.min(9,p.speed*.215);camera.fov+=(fov-camera.fov)*(1-Math.exp(-4*dt));camera.updateProjectionMatrix()
+   const fov=kind==='cockpit'?64:(kind==='hood'?66:high?63:60)+Math.min(9,Math.abs(p.speed)*.215);camera.fov+=(fov-camera.fov)*(kind===shown?1-Math.exp(-4*dt):1);shown=kind;camera.updateProjectionMatrix()
+   if(this.eye){const {at,to,fov:f}=this.eye;camera.position.set(...at);camera.lookAt(...to);camera.fov=f||55;camera.updateProjectionMatrix();snap=true} // fixed viewpoint for comparisons (?debug)
    beam.position.copy(pos).addScaledVector(front,2.15);beam.position.y+=.6;beam.target.position.copy(pos).addScaledVector(front,13)
    // Nearest lamps carry the few real lights.
    const best=lights.map(()=>[Infinity,null])
@@ -134,6 +143,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
    const row=p.i-14;lights.forEach((l,i)=>{const b=best[i][1];l.position.copy(b);l.position.y-=1.1;l.color.setHex(row>=1328&&row<=1372?0xbce6ff:0xffcc83);l.intensity=b.y-p.z<6?(dark?19:6):(dark?155:0)})
    bayside.visible=Math.hypot(p.x-952,p.y+270)<900
    sectors.update(p,mobile,level===2);const next=reveal.shift();if(next)next.visible=true
+   for(const e of sectors.cache.values())if(e.visible)for(const o of e.obj?.children??[])if(o.name==='PlantRoot')o.userData.lod(camera.position,...reach)
    look.tick(pos,camera)
   },
   resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()},

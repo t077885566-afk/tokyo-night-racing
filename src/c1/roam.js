@@ -34,6 +34,6 @@ export function roam(course,gate){
   if(on==='MAIN'&&!near()&&!p.impact)saved=p.distance
  }
  // Return to the last clear spot on the main deck.
- function respawn(){on='MAIN';Object.assign(p,r.at(saved),{distance:saved,speed:0,steer:0,slip:0,impact:0,ghost:2})}
+ function respawn(){on='MAIN';Object.assign(p,r.at(saved),{distance:saved,speed:0,steer:0,slip:0,impact:0,ghost:2,gear:'N',hold:0,astray:0,wrong:false})}
  return {...r,get t(){return roads[on].t},get road(){return on},get nearRamp(){const i=p.i-PAD;return !!roads.LINK&&i>=start-130&&i<start+24},tick,respawn}
 }

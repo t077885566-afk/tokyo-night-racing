@@ -106,13 +106,15 @@ export function createCockpit(renderer){
  }
  function gauges(car,steer,dt){
   angle+=(steeringWheelTarget(steer)-angle)*(1-Math.exp(-dt*13));wheel.rotation.z=angle;
-  const kph=Math.round(car.speed*3.6),boost=Math.round(car.boost);
-  const key=[kph,boost,car.drift,car.impact>0].join(',');if(key===lastGauge)return;lastGauge=key;
+  const kph=Math.round(Math.abs(car.speed)*3.6),gear=car.gear||'N',boost=Math.round(car.boost);
+  const key=[kph,gear,boost,car.drift,car.impact>0].join(',');if(key===lastGauge)return;lastGauge=key;
   ctx.fillStyle='#09131e';ctx.fillRect(0,0,640,220);
   ctx.fillStyle='#375268';ctx.fillRect(24,21,592,3);
   for(let i=0;i<24;i++){ctx.fillStyle=i<Math.round(kph/13)?i>19?'#ffb54a':'#5ce6ec':'#203645';ctx.fillRect(24+i*24,30,19,15)}
   ctx.fillStyle='#8ba4b5';ctx.font='bold 18px sans-serif';ctx.fillText('SPEED / KM/H',28,82);ctx.fillText('BOOST',446,82);
   ctx.fillStyle='#edf9ff';ctx.font='bold 72px sans-serif';ctx.fillText(String(kph).padStart(3,'0'),25,158);
+  ctx.fillStyle=gear==='R'?'#ffb54a':'#edf9ff';ctx.fillText(gear,172,158);
+  ctx.font='bold 18px sans-serif';ctx.fillStyle='#8ba4b5';ctx.fillText('GEAR',172,82);
   
   ctx.fillStyle='#263b4a';ctx.fillRect(446,99,169,15);ctx.fillStyle='#66e5ec';ctx.fillRect(446,99,169*boost/100,15);
   ctx.font='bold 22px sans-serif';ctx.fillText(boost+'%',522,149);
