@@ -14,6 +14,7 @@ import {bindDoors,createDoors} from './doors.js'
 import {compiled} from './compile.js'
 import {LAMPS} from './shade.js'
 import {Skids,grip} from './skid.js'
+import {Smoke} from './smoke.js'
 import {wrongWay} from '../gearbox.js'
 export const QUALITY=['low','medium','high']
 const COLORS=[0xcb122b,0x2985ff,0xffc725,0x16c496,0xb96afb,0xededeb]
@@ -27,14 +28,14 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  const marks=[],mark=(event,start,extra)=>marks.push({event,at:Math.round(start),ms:+(performance.now()-start).toFixed(1),...extra})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.08,1800),level=QUALITY.indexOf(quality)
  const saved={exposure:renderer.toneMappingExposure,shadows:renderer.shadowMap.enabled,type:renderer.shadowMap.type}
- let disposed=false,look,sectors,road,cabin,skids
+ let disposed=false,look,sectors,road,cabin,skids,smoke
  const rearTarget=mirrors?.[0].rt??null
  const releaseTree=root=>{scene.remove(root);root.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();for(const m of [o.material].flat())if(!look?.isShared(m)){for(const v of Object.values(m))if(v?.isTexture){v.dispose();v.source?.data?.close?.()}m.dispose()}})}
  function dispose(){
   if(disposed)return;disposed=true
   for(const id of [...sectors?.cache.keys()??[]])sectors.unload(id)
   for(const o of [...scene.children])if(o!==road?.group)releaseTree(o)
-  road?.dispose();look?.dispose();cabin?.dispose();skids?.dispose();scene.clear()
+  road?.dispose();look?.dispose();cabin?.dispose();skids?.dispose();smoke?.dispose();scene.clear()
   Object.assign(renderer.shadowMap,{enabled:saved.shadows,type:saved.type});renderer.toneMappingExposure=saved.exposure;renderer.renderLists.dispose()
  }
  try{
@@ -77,6 +78,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  if(sectors.error)throw Error('分區 '+sectors.error+' 載入失敗')
  look.tower(tower);look.bayside(bayside);gate.bind(bayside);scene.add(tower,bayside,structure,equipment)
  road.dress(look.deck.asphalt,look.deck.concrete);skids=new Skids([1500,4000,8000][mobile?0:level]);scene.add(skids.mesh)
+ smoke=new Smoke([70,150,280][mobile?0:level],skids.time,look.shade.lamps,look.shade.night);scene.add(smoke.mesh)
  const models=COLORS.map((c,i)=>look.car(bodies[BODIES[i]],c,BODIES[i],!i));scene.add(...models.map(m=>m.body))
  // The cabin seen through the open doors is a second copy of the cockpit, drawn only while they move or stand open.
  const doors=createDoors();let interior=null
@@ -118,20 +120,20 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  }
  pose()
  return {
-  scene,camera,marks,sectors,gate,COLORS,course,pos,front,left,cabin,doors,
+  scene,camera,marks,smoke,sectors,gate,COLORS,course,pos,front,left,cabin,doors,
   drawCabin(){cabin.draw(renderer,scene,dark,camera.fov,Math.atan2(forward.x,forward.z),SUN)},
   get race(){return race},get cars(){return race.cars},get length(){return race.L},get mode(){return mode},get night(){return dark},
   get onLink(){return race.road==='LINK'},get nearRamp(){return !!race.nearRamp},get mirrorsReady(){return mirrorsReady},
   start(next){
    mode=next==='FreeRoam'?'FreeRoam':'Competition'
    gate.setMode(mode);race=mode==='FreeRoam'?roam(course,gate):routeFor('Competition',course).create()
-   for(const c of race.cars)Object.assign(c,{best:Infinity,drift:false});lapStart=acc=0;snap=true;doors.reset();skids.clear();pose()
+   for(const c of race.cars)Object.assign(c,{best:Infinity,drift:false});lapStart=acc=0;snap=true;doors.reset();skids.clear();smoke.clear();pose()
   },
   /** Fixed 120 Hz steps; `drive(step)` is asked once per step. */
   advance(dt,drive,after){
    acc+=Math.min(.09,dt);const p=race.p
    while(acc>=step&&p.finish===null){
-    const lap=p.lapCount,input=drive(step);race.tick(input);skids.time.value+=step;skids.add(p,grip(p,input.brake),(x,y)=>race.t.sample(x,y,p.i).z);acc-=step;after?.()
+    const lap=p.lapCount,input=drive(step);race.tick(input);skids.time.value+=step;const marks=grip(p,input.brake);skids.add(p,marks,(x,y)=>race.t.sample(x,y,p.i).z);smoke.add(p,marks,step);acc-=step;after?.()
     p.drift=Math.abs(p.slip)>.03
     const facing=Math.cos(p.yaw-(p.angle??p.yaw));wrongWay(p,p.speed*facing,facing,step)
     if(p.lapCount>lap){p.best=Math.min(p.best,race.state.time-lapStart);lapStart=race.state.time}
@@ -170,7 +172,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
    bayside.visible=Math.hypot(p.x-952,p.y+270)<900
    sectors.update(p,mobile,level===2);const next=reveal.shift();if(next)next.visible=true
    for(const e of sectors.cache.values())if(e.visible)for(const o of e.obj?.children??[])if(o.name==='PlantRoot')o.userData.lod(camera.position,...reach)
-   look.tick(pos,camera);look.shade.tick(lights,dark);skids.flush()
+   look.tick(pos,camera);look.shade.tick(lights,dark);skids.flush();smoke.flush()
   },
   resize(){cabin?.resize(innerWidth/innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()},
   dispose

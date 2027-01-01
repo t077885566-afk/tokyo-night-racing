@@ -1,6 +1,7 @@
 // Facades and roof plant of the C1 city. Which family, colour, bay and storey a wall gets is
 // decided per building in tools/c1/city.mjs; this file only draws the families.
 import * as T from 'three'
+import {glowing} from './post.js'
 export const LAYERS=16,CELLS=4
 /** Draws every family into two texture arrays, 4 bays x 4 storeys each.
  * colour: rgb + how much of the building's own colour shows; relief: glass, normal x/y, depth. */
@@ -113,6 +114,7 @@ export function facadeMaterial(size,anisotropy){
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    {vec2 b=(relief.gb-.502)*(1.-smoothstep(.04,.3,far))*1.5;float tilt=(h1(key+5.5)-.5)*.035*relief.r;normal=normalize(normal+normalize(vAlong)*(b.x+tilt)+normalize(vUpward)*(b.y+tilt*.6));}`)
    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n if(!roofed)totalEmissiveRadiance+=lamp*(relief.r*windowOn*night*(kind>10.5&&kind<12.5?1.15:.8));')
+  glowing(s,.1)
  }
  m.customProgramCacheKey=()=>'c1-facade'
  return {material:m,night,dispose(){for(const t of textures)t.dispose();m.dispose()}}
@@ -142,6 +144,7 @@ export function plantMaterial(night){
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=vKind==4.?.18:vKind==2.?.45:.82;')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=vKind==2.?.5:vKind==4.?.3:0.;')
    .replace('#include <emissivemap_fragment>','if(vKind==3.&&abs(vFace.x)>.5)totalEmissiveRadiance+=own*night*.85;if(vKind==6.&&vFace.y<.5)totalEmissiveRadiance+=own*night*3.2;totalEmissiveRadiance+=signalLight*2.4+vec3(.9,.96,1.)*glow*(.12+night*.95);')
+  glowing(s,.34)
  }
  m.customProgramCacheKey=()=>'c1-plant';return m
 }
