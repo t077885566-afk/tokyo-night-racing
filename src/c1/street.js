@@ -1,22 +1,10 @@
 import * as T from 'three';
 export const V=(p,h=0)=>new T.Vector3(p[0],p[2]+h,-p[1]);
-function grain(scale,base,spread){
- const c=document.createElement('canvas');c.width=c.height=512;
- const ctx=c.getContext('2d'),im=ctx.createImageData(512,512);
- let seed=585;
- for(let i=0;i<im.data.length;i+=4){
-  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-  const n=base+spread*(seed/4294967296-.5);
-  im.data.set([n,n+2,n+6,255],i)
- }
- ctx.putImageData(im,0,0);
- const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(scale,scale);t.anisotropy=4;return t
-}
-// Built on demand: the other circuits never create these canvases.
+// Asphalt and concrete stand in until dress() brings the textured ones of bayside.glb.
 function materials(){
  const flat=color=>new T.MeshLambertMaterial({color,side:T.DoubleSide});
- const asphalt=new T.MeshStandardMaterial({map:grain(.32,79,49),roughness:.88,side:T.DoubleSide});
- const concrete=new T.MeshStandardMaterial({map:grain(.45,174,42),side:T.DoubleSide});
+ const asphalt=flat(0x4b5058);
+ const concrete=flat(0xaeb0b4);
  const plain=flat(0x46515d),edge=flat(0x909ba6),paint=flat(0xfdfcf1),cap=flat(0xcfd3cf);
  const glow=new T.MeshBasicMaterial({color:0xffedbd}),pole=flat(0x505764),reflect=new T.MeshBasicMaterial({color:0xffbf55});
  const cube=new T.BoxGeometry(1,1,1);
@@ -27,7 +15,7 @@ export function street(t,dir,lo,hi){
  function blocks(material,items){
   const mesh=new T.InstancedMesh(cube,material,items.length);
   const o=new T.Object3D();
-  items.forEach(([pos,angle,w,h,l],i)=>{o.position.copy(pos);o.rotation.y=angle+Math.PI/2;o.scale.set(w,h,l);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)});
+  items.forEach(([pos,angle,w,h,l],i)=>{o.position.copy(pos);o.rotation.y=angle+Math.PI/2;o.scale.set(w,h,l);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)});mesh.castShadow=material===pole;
   group.add(mesh)
  }
  function ribbon(name,material,start,end,a,b,h,k,skip=0){
@@ -37,12 +25,12 @@ export function street(t,dir,lo,hi){
    for(const [l,z] of [[a,h],[b,k]]){
     const edgeL=Math.abs(l)>2?l+Math.sign(l)*(r.half-t.half):l;const p=V(r.points[1]).lerp(V(r.points[l<0?0:2]),Math.abs(edgeL)/r.half);
     const base=z+.045;
-    verts.push(p.x,p.y+base,p.z);uv.push(l+z,t.d[i])
+    verts.push(p.x,p.y+base,p.z);if(material===asphalt)uv.push((4.5-l)/4.5,1-i/5);else uv.push(z/2,1-i/4) // the layout of bayside.glb
    }
    if(j&&(!skip||t.d[i]%skip<3))indices.push(j-2,j,j-1,j-1,j,j+1)
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
-  const m=new T.Mesh(g,material);m.name=name;group.add(m)
+  const m=new T.Mesh(g,material);m.name=name;m.receiveShadow=true;m.castShadow=material===concrete;group.add(m)
  }
  const end=t.rows.length-1,split=dir==='inner'?t.d.findIndex(s=>s>=160):t.d.findIndex(s=>s>=t.length-160);
  const posts=[],led=[],markers=[];
@@ -68,5 +56,5 @@ export function street(t,dir,lo,hi){
   }
  }
  blocks(pole,posts);blocks(glow,led);blocks(reflect,markers);
- return {group,lamps,dispose(){for(const obj of group.children){if(obj.isInstancedMesh)obj.dispose();else obj.geometry.dispose()}for(const m of Object.values(M)){m.map?.dispose();m.dispose()}}}
+ return {group,lamps,dress(a,c){for(const o of group.children){if(o.material===asphalt)o.material=a;else if(o.material===concrete)o.material=c}},dispose(){for(const obj of group.children){if(obj.isInstancedMesh)obj.dispose();else obj.geometry.dispose()}for(const m of Object.values(M))m.dispose()}}
 }

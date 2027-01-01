@@ -2,15 +2,20 @@
 import * as T from 'three'
 import {facadeMaterial,plantMaterial} from './facade.js'
 import {signMaterial,signGlow,glowShape,signTexture} from './signs.js'
+import {deckMaterial} from './deck.js'
+import {createShade} from './shade.js'
 import {groundMaterial,paintMaterial,waterMaterial,bankMaterial,treeMaterial,treeGeometry,releaseGrain} from './ground.js'
 const vec=(...a)=>new T.Vector3(...a)
 export function createLook(scene,renderer,level=1){
  const iron=new Set(),glow=new Set(),owned=[],keep=x=>(owned.push(x),x)
  const sun=new T.DirectionalLight(0xfff0d6,2.2),hemi=new T.HemisphereLight(0xe3f0ff,0x9e8274,1.9)
- sun.shadow.mapSize.set(2048,2048)
- Object.assign(sun.shadow.camera,{left:-54,right:54,top:54,bottom:-54,near:2,far:260});sun.shadow.camera.updateProjectionMatrix()
+ const SPAN=[32,42,54][level],MAP=[1024,2048,4096][level];sun.shadow.mapSize.set(MAP,MAP)
+ Object.assign(sun.shadow.camera,{left:-SPAN,right:SPAN,top:SPAN,bottom:-SPAN,near:2,far:260});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00024;sun.shadow.normalBias=.024
  scene.add(sun,hemi,sun.target)
+ // The shadow map moves in whole texels, otherwise every edge crawls while driving.
+ const SUN=vec(-64,82,37),basis=new T.Matrix4().lookAt(SUN,vec(0,0,0),vec(0,1,0)),back=basis.clone().invert(),spot=vec(0,0,0),texel=2*SPAN/MAP
+ const still=p=>{spot.copy(p).applyMatrix4(back);spot.x=Math.round(spot.x/texel)*texel;spot.y=Math.round(spot.y/texel)*texel;sun.target.position.copy(spot.applyMatrix4(basis));sun.position.copy(spot).add(SUN)}
  const env=[false,true].map(dark=>{
   const w=1024,h=512,data=new Float32Array(w*h*4)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -39,7 +44,7 @@ export function createLook(scene,renderer,level=1){
  function texture(c){const t=keep(new T.CanvasTexture(c));t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
  const facade=keep(facadeMaterial(level===2?1024:512,[1,4,8][level])),kit=keep(plantMaterial(facade.night)),water=waterMaterial(),paint=keep(paintMaterial(facade.night)),bank=keep(bankMaterial()),leaves=keep(treeMaterial(facade.night)),crown=keep(treeGeometry([14,22,28][level])),swap={Paint:paint,Water:keep(water.material),Bank:bank},shared=new Set([facade.material,kit,paint,water.material,bank,leaves])
  const plateMap=(()=>{const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle='#eeeeea';x.fillRect(0,0,512,256);x.fillStyle='#163428';x.textAlign='center';x.font='bold 64px sans-serif';x.fillText('品川  330',256,78);x.font='bold 145px monospace';x.fillText('41-95',256,220);return texture(c)})()
- const shadowMap=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,14,64,64,64);g.addColorStop(0,'rgba(0,0,0,.88)');g.addColorStop(.62,'rgba(0,0,0,.64)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return keep(new T.CanvasTexture(c))})()
+ const shade=keep(createShade(level)),deck={asphalt:null,concrete:null}
  function zone(root){
   root.traverse(o=>{
    if(!o.isMesh)return
@@ -62,19 +67,13 @@ export function createLook(scene,renderer,level=1){
    if(/Gallery.*(Panel|Concrete|Charcoal)/.test(o.name)||/Sound.*Panel/.test(o.name)){
     o.material=keep(new T.MeshStandardMaterial({color:0x72b0c8,metalness:.43,roughness:.17,transparent:true,opacity:.24,depthWrite:false,side:T.DoubleSide}));o.castShadow=false
    }
-   if(/Deck_Asphalt/.test(o.name)){
-    const m=o.material=keep(o.material.clone())
-    m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-     float lane=vMapUv.x*4.5;float travel=vMapUv.y*5.;
-     float worn=1.-smoothstep(.04,.29,abs(abs(mod(lane,4.5)-2.25)-.82+.074*sin(travel*.13)));
-     float repair=step(.79,fract(travel*.049))*step(.45,fract(lane*.39+.046*sin(travel)));
-     diffuseColor.rgb*=1.-.23*worn-.22*repair-.43*smoothstep(3.92,4.5,abs(lane-4.5));`)}
-    m.customProgramCacheKey=()=>'c1-deck'
+   if(/(Deck|Bypass)_Asphalt/.test(o.name)){
+    o.material=deck.asphalt??=keep(deckMaterial(o.material,level))
    }
    const m=o.material
    if(m.name==='loop'||m.name==='spur'){m.emissive.set(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=.45}
    if(m.emissive.getHex()&&!glow.has(m)){m.userData.base=m.emissiveIntensity;glow.add(m)}
-   if(m.name==='Asphalt'||m.name==='Concrete')m.normalScale.setScalar(.62)
+   if(m.name==='Concrete'){m.normalScale.setScalar(.62);if(!deck.concrete){deck.concrete=keep(m.clone());deck.concrete.side=T.DoubleSide;if(!level)deck.concrete.normalMap=deck.concrete.roughnessMap=deck.concrete.metalnessMap=null}}
   })
  }
  function tower(root){
@@ -92,11 +91,11 @@ export function createLook(scene,renderer,level=1){
  const reverseGeo=keep(new T.PlaneGeometry(.17,.06)),reverseMat=keep(new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}))
  // Height and depth of the plate, then of the reversing lamps (the rivals never reverse).
  const TAIL={akari:[.545,-2.074,.41,-2.128],'rival-gt':[.515,-2.082],'rival-flat':[.490,-2.107],'rival-drop':[.545,-2.102]}
- function car(source,color,kind='akari'){
+ function car(source,color,kind='akari',own=false){
   const [plateY,plateZ,lampY,lampZ]=TAIL[kind]
   const body=new T.Group(),t=source.clone(),spin=[],turn=[];let brake,steering
-  const shade=new T.Mesh(keep(new T.PlaneGeometry(3.38,6.4)),keep(new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false})));shade.position.y=.035;shade.rotation.x=-Math.PI/2
-  const plate=new T.Mesh(keep(new T.PlaneGeometry(.33,.153)),keep(new T.MeshStandardMaterial({map:plateMap})));plate.rotation.y=Math.PI;plate.position.set(0,plateY,plateZ);t.add(plate);body.add(shade,t)
+  const under=shade.quad(own)
+  const plate=new T.Mesh(keep(new T.PlaneGeometry(.33,.153)),keep(new T.MeshStandardMaterial({map:plateMap})));plate.rotation.y=Math.PI;plate.position.set(0,plateY,plateZ);t.add(plate);body.add(under,t)
   t.traverse(o=>{
    if(o.name.startsWith('Front'))turn.push(o);if(o.name.startsWith('Spin'))spin.push(o);if(o.name==='Steering')steering=o
    if(!o.isMesh)return
@@ -106,7 +105,7 @@ export function createLook(scene,renderer,level=1){
   })
   // Hidden meshes are still compiled during loading, so R never stalls a frame.
   const lamps=(lampY?[-.39,.39]:[]).map(x=>{const m=new T.Mesh(reverseGeo,reverseMat);m.rotation.y=Math.PI;m.position.set(x,lampY,lampZ);m.visible=false;t.add(m);return m})
-  return {body,update(p,dt,stop){for(const l of lamps)l.visible=p.gear==='R';for(const o of turn)o.rotation.y=p.steer;for(const o of spin)o.rotation.x+=p.speed*dt/.342;if(steering)steering.rotation.z=p.steer*9;if(brake)brake.emissiveIntensity=stop?3:.7}}
+  return {body,update(p,dt,stop){under.userData.fit(p);for(const l of lamps)l.visible=p.gear==='R';for(const o of turn)o.rotation.y=p.steer;for(const o of spin)o.rotation.x+=p.speed*dt/.342;if(steering)steering.rotation.z=p.steer*9;if(brake)brake.emissiveIntensity=stop?3:.7}}
  }
  function theme(n){
   scene.environment=env[+n];scene.environmentIntensity=n?.32:.74;sky.material.uniforms.dark.value=+n
@@ -119,7 +118,7 @@ export function createLook(scene,renderer,level=1){
  }
  // Signs exist only when the assets contain them.
  const signs={board:null,glow:null,card:null,async open(bytes){const t=keep(await signTexture(bytes,[2,8,16][level]));signs.board=keep(signMaterial(t,facade.night));signs.glow=keep(signGlow(facade.night));signs.card=keep(glowShape());shared.add(signs.board);shared.add(signs.glow)}}
- return {zone,signs,plant:kit,leaves,crown,bayside,tower,car,theme,isShared:m=>shared.has(m),
-  tick(p,cam){water.time.value=performance.now()/1000%3600;sky.position.copy(cam.position);sun.target.position.copy(p);sun.position.copy(p).add(vec(-64,82,37))},
+ return {zone,signs,deck,shade,plant:kit,leaves,crown,bayside,tower,car,theme,isShared:m=>shared.has(m),
+  tick(p,cam){water.time.value=performance.now()/1000%3600;sky.position.copy(cam.position);still(p)},
   dispose(){releaseGrain();sun.shadow.map?.dispose();for(const x of owned)x.dispose()}}
 }

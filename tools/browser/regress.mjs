@@ -84,6 +84,10 @@ await Promise.all([
   const go=(row,lat)=>t.evaluate(`{const c=tnrC1.race;Object.assign(c.p,c.at(c.view.d[${row}],${lat}),{speed:0});tnrC1.snap()}`)
   await go(1140,2.6);await sleep(500);t.check((await t.text('drift')).includes('靠左'),'ramp hint '+await t.text('drift'));await t.shot('split')
   await go(1240,0);await sleep(500);await t.shot('deck');await t.press('KeyN');await sleep(400);await t.shot('deck-day')
+  // Sliding and braking leave rubber; a new start clears it.
+  const marks=()=>t.evaluate(`tnrC1.scene.getObjectByName('Skids').geometry.drawRange.count/6`);t.check(await marks()===0,'clean road')
+  await go(2285,-2.5);await t.evaluate('tnrC1.race.p.speed=33');await t.key('down','Space');await t.key('down','KeyA');await t.until(`tnrC1.scene.getObjectByName('Skids').geometry.drawRange.count>60`,9000,50).catch(()=>t.check(false,'drift marks'));await t.key('up','KeyA');await t.key('up','Space')
+  const slid=await marks();await t.evaluate('tnrC1.race.p.speed=33');await t.key('down','KeyS');await sleep(700);await t.key('up','KeyS');t.check(await marks()>slid,'brake marks');await t.shot('marks')
   await go(2700,0);await sleep(4000);await t.shot('west-day');t.check(await t.evaluate('[...tnrC1.sectors.cache.keys()].length')>=2,'zones')
  }),
  scenario('doors',async t=>{
