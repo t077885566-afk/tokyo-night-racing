@@ -2,6 +2,7 @@
 import * as T from 'three'
 import {facadeMaterial,plantMaterial} from './facade.js'
 import {signMaterial,signGlow,glowShape,signTexture} from './signs.js'
+import {glows} from './post.js'
 import {deckMaterial} from './deck.js'
 import {createShade} from './shade.js'
 import {groundMaterial,paintMaterial,waterMaterial,bankMaterial,treeMaterial,treeGeometry,releaseGrain} from './ground.js'
@@ -39,6 +40,7 @@ export function createLook(scene,renderer,level=1){
  gl_FragColor=vec4(c+(1.-dark)*vec3(1.,.81,.56)*(pow(s,9.)*.34+pow(s,380.)*6.),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
+ gl_FragColor.a=1.-(1.-dark)*.7*pow(s,380.);
  }`})))
  sky.frustumCulled=false;scene.add(sky)
  function texture(c){const t=keep(new T.CanvasTexture(c));t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
@@ -72,7 +74,7 @@ export function createLook(scene,renderer,level=1){
    }
    const m=o.material
    if(m.name==='loop'||m.name==='spur'){m.emissive.set(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=.45}
-   if(m.emissive.getHex()&&!glow.has(m)){m.userData.base=m.emissiveIntensity;glow.add(m)}
+   if(m.emissive.getHex()&&!glow.has(m)){glows(m,m.emissiveMap?.12:.4);m.userData.base=m.emissiveIntensity;glow.add(m)}
    if(m.name==='Concrete'){m.normalScale.setScalar(.62);if(!deck.concrete){deck.concrete=keep(m.clone());deck.concrete.side=T.DoubleSide;if(!level)deck.concrete.normalMap=deck.concrete.roughnessMap=deck.concrete.metalnessMap=null}}
   })
  }
@@ -86,10 +88,11 @@ export function createLook(scene,renderer,level=1){
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.08,.1),pane);float on=fract(sin(dot(floor(q),vec2(12.9,78.2)))*437.5);totalEmissiveRadiance=vec3(1.,.82,.58)*pane*night*(.1+.6*step(.45,on));}
     else diffuseColor.rgb*=.55;
    }`)};done.customProgramCacheKey=()=>'c1-tower'})
-  root.traverse(o=>{if(o.isMesh&&['Red','Ivory'].includes(o.material.name)){o.material.emissive.setHex(o.material.name==='Red'?0xff4407:0xffaa33);iron.add(o.material)}})
+  root.traverse(o=>{if(o.isMesh&&['Red','Ivory'].includes(o.material.name)){o.material.emissive.setHex(o.material.name==='Red'?0xff4407:0xffaa33);if(!iron.has(o.material)){glows(o.material,.14);iron.add(o.material)}}})
  }
- const reverseGeo=keep(new T.PlaneGeometry(.17,.06)),reverseMat=keep(new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}))
+ const reverseGeo=keep(new T.PlaneGeometry(.17,.06)),reverseMat=keep(glows(new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),.5))
  // Height and depth of the plate, then of the reversing lamps (the rivals never reverse).
+ let heads=null
  const TAIL={akari:[.545,-2.074,.41,-2.128],'rival-gt':[.515,-2.082],'rival-flat':[.490,-2.107],'rival-drop':[.545,-2.102]}
  function car(source,color,kind='akari',own=false){
   const [plateY,plateZ,lampY,lampZ]=TAIL[kind]
@@ -101,7 +104,8 @@ export function createLook(scene,renderer,level=1){
    if(!o.isMesh)return
    o.castShadow=o.receiveShadow=true
    if(o.material.name==='Lacquer'){o.material=keep(o.material.clone());o.material.color.setHex(color);o.material.roughness=.255}
-   if(o.material.name==='Led'){brake=o.material=keep(o.material.clone());brake.toneMapped=false;brake.emissive.setRGB(1,.05,.05)} // tone mapping turned the red orange
+   if(o.material.name==='Head')o.material=heads??=keep(glows(o.material.clone(),.07))
+   if(o.material.name==='Led'){brake=o.material=keep(glows(o.material.clone(),.95));brake.toneMapped=false;brake.emissive.setRGB(1,.05,.05)} // tone mapping turned the red orange
   })
   // Hidden meshes are still compiled during loading, so R never stalls a frame.
   const lamps=(lampY?[-.39,.39]:[]).map(x=>{const m=new T.Mesh(reverseGeo,reverseMat);m.rotation.y=Math.PI;m.position.set(x,lampY,lampZ);m.visible=false;t.add(m);return m})

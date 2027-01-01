@@ -36,8 +36,10 @@ await Promise.all([
  scenario('c1-race',async t=>{
   await t.click('input[value=c1]');await sleep(300);await t.shot('menu');await t.race()
   await t.key('down','KeyW');await sleep(3500);const v=await speed(t.text);t.check(v>60,'speed '+v);await t.shot('low');
-  await t.key('down','KeyA');await sleep(250);t.check(await t.evaluate('tnrC1.race.p.steer>0'),'A steers left');await t.key('up','KeyA')
-  await t.key('down','KeyD');await sleep(300);t.check(await t.evaluate('tnrC1.race.p.steer<0'),'D steers right');await t.key('up','KeyD')
+  // Race time, not wall time, so that a busy machine does not fail the steering.
+  const raced=async s=>{const wall=Date.now(),from=await t.evaluate('tnrC1.race.state.time');await t.until(`tnrC1.race.state.time>=${from+s}`,15000,15);console.log(`     ${s} s of racing took ${((Date.now()-wall)/1000).toFixed(2)} s`)}
+  await t.key('down','KeyA');await raced(.25);t.check(await t.evaluate('tnrC1.race.p.steer>0'),'A steers left');await t.key('up','KeyA')
+  await t.key('down','KeyD');await raced(.3);t.check(await t.evaluate('tnrC1.race.p.steer<0'),'D steers right');await t.key('up','KeyD')
   await t.key('down','ShiftLeft');await sleep(900);t.check(await t.evaluate('tnrC1.race.p.boost<95'),'nitro drains');await t.key('up','ShiftLeft')
   await t.press('KeyC');await sleep(900);await t.shot('high');await t.press('KeyC');await sleep(900);await t.shot('cockpit');t.check(await t.evaluate(`document.getElementById('game').classList.contains('cabin-view')&&!!tnrC1.cabin`),'3D cabin');await t.press('Escape');t.check(await t.evaluate(`(()=>{const d=document.getElementById('mirror-options');d.open=true;d.querySelector('[value=glass]').click();const y=d.querySelector('#mirror-yaw');y.value=9;y.dispatchEvent(new Event('input'));const s=JSON.parse(localStorage.getItem('tnr.mirrors'));return !d.hidden&&s.mode==='glass'&&s.center.yaw===9})()`),'mirror settings');await t.press('Escape');await t.press('KeyC');await sleep(400);await t.shot('hood');for(let i=0;i<2;i++)await t.press('KeyC');await sleep(700)
   await t.press('KeyN');await sleep(500);t.check(!(await t.evaluate('tnrC1.night')),'night toggle');await t.shot('high-day');for(let i=0;i<3;i++)await t.press('KeyC');await sleep(700);await t.shot('low-day')
@@ -87,8 +89,19 @@ await Promise.all([
   // Sliding and braking leave rubber; a new start clears it.
   const marks=()=>t.evaluate(`tnrC1.scene.getObjectByName('Skids').geometry.drawRange.count/6`);t.check(await marks()===0,'clean road')
   await go(2285,-2.5);await t.evaluate('tnrC1.race.p.speed=33');await t.key('down','Space');await t.key('down','KeyA');await t.until(`tnrC1.scene.getObjectByName('Skids').geometry.drawRange.count>60`,9000,50).catch(()=>t.check(false,'drift marks'));await t.key('up','KeyA');await t.key('up','Space')
-  const slid=await marks();await t.evaluate('tnrC1.race.p.speed=33');await t.key('down','KeyS');await sleep(700);await t.key('up','KeyS');t.check(await marks()>slid,'brake marks');await t.shot('marks')
+  const slid=await marks();await t.evaluate('tnrC1.race.p.speed=33');await t.key('down','KeyS');await sleep(700);await t.key('up','KeyS');t.check(await marks()>slid,'brake marks');t.check(await t.evaluate('tnrC1.smoke.used')>10,'tyre smoke');await t.shot('marks')
   await go(2700,0);await sleep(4000);await t.shot('west-day');t.check(await t.evaluate('[...tnrC1.sectors.cache.keys()].length')>=2,'zones')
+ }),
+ scenario('effects',async t=>{
+  // Each switch works alone, the whole picture stays visible, and nothing is left on when all are off.
+  const on=()=>t.evaluate(`[...document.querySelectorAll('#effect-options input')].map(i=>+i.checked).join('')`),flip=k=>t.evaluate(`document.querySelector('#effect-options input[name=${k}]').click()`)
+  const targets=()=>t.evaluate('tnrC1.scene&&!!tnrHost.glowing')
+  await t.click('input[value=c1]');await t.race();await t.press('Escape');t.check(await on()==='111','all on at medium');await sleep(300);t.check(await targets(),'target in use');await t.shot('all')
+  await flip('bloom');await sleep(300);t.check(await targets(),'grading alone');await flip('bloom');await flip('grade');await sleep(300);t.check(await targets(),'glow alone');await flip('bloom');await flip('smoke');await sleep(300);t.check(await on()==='000'&&!await targets(),'off frees the target');await t.shot('none')
+  await t.evaluate(`document.getElementById('effect-reset').click()`);await sleep(300);t.check(await on()==='111'&&await targets(),'back to the defaults')
+  await t.evaluate(`document.querySelector('#effect-options').open=true`);await t.shot('menu');await t.press('Escape')
+  for(const v of ['high','cockpit','hood']){await t.press('KeyC');await sleep(500);await t.shot(v)}
+  await t.press('Escape');await t.click('#home');await t.click('input[value=low]');await t.race();await t.press('Escape');t.check(await on()==='011','no glow at low');await t.press('Escape');await t.press('KeyN');await sleep(400);await t.shot('low-day')
  }),
  scenario('doors',async t=>{
   const d=k=>t.evaluate('tnrC1.doors.'+k),full=()=>t.until('tnrC1.doors.amount===1',9000,50),shut=()=>t.until('tnrC1.doors.amount===0',9000,50)

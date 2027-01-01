@@ -30,6 +30,7 @@ export function createShade(level){
   gl_FragColor=vec4(0.,0.,0.,1.-(1.-touch*mix(.8,1.,night))*(1.-.94*thrown));
  }`
  return {
+  lamps,night,
   /** One quad for a car body, lying on the road. */
   quad(own){
    const m=new T.ShaderMaterial({uniforms:{lamps:{value:lamps},night,own:{value:own?1:0},walls:{value:new T.Vector4(1,0,9,9)}},vertexShader,fragmentShader,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});owned.push(m)

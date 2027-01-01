@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {glows} from './post.js';
 export const V=(p,h=0)=>new T.Vector3(p[0],p[2]+h,-p[1]);
 // Asphalt and concrete stand in until dress() brings the textured ones of bayside.glb.
 function materials(){
@@ -6,7 +7,7 @@ function materials(){
  const asphalt=flat(0x4b5058);
  const concrete=flat(0xaeb0b4);
  const plain=flat(0x46515d),edge=flat(0x909ba6),paint=flat(0xfdfcf1),cap=flat(0xcfd3cf);
- const glow=new T.MeshBasicMaterial({color:0xffedbd}),pole=flat(0x505764),reflect=new T.MeshBasicMaterial({color:0xffbf55});
+ const glow=glows(new T.MeshBasicMaterial({color:0xffedbd}),.5),pole=flat(0x505764),reflect=new T.MeshBasicMaterial({color:0xffbf55});
  const cube=new T.BoxGeometry(1,1,1);
  return {asphalt,concrete,plain,edge,paint,cap,glow,pole,reflect,cube}
 }

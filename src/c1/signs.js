@@ -1,6 +1,7 @@
 // Lit signs of the C1 city. signs_<zone>.bin has the layout of the kit files (see plant() in
 // facade.js); `shade` holds the light a design gives off and, in its last byte, the design.
 import * as T from 'three'
+import {glowing} from './post.js'
 import {SIZE,TILES,NEON,METAL} from './sign-tiles.js'
 const PLACE=`float ya=place.w*6.2831853;mat3 turn=mat3(cos(ya),0.,-sin(ya),0.,1.,0.,sin(ya),0.,cos(ya));`
 const MOVE=`vec3(place.x*255.99609,place.z*511.99219-20.,-place.y*255.99609)`
@@ -27,7 +28,7 @@ export function signMaterial(map,night){
     // Glass tubes are pale and dull until they are switched on.
     if(vTube>.5)art.rgb=mix(art.rgb,mix(vec3(.02,.022,.026),mix(vec3(.5,.52,.54),art.rgb,.62)*.85,smoothstep(.5,.95,on)),1.-night);
     diffuseColor.rgb=mix(vec3(.05,.055,.06),art.rgb,vShow);`)
-   .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=lamps*mix(vTube>.5?0.:.1,1.25,night);')
+   .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=lamps*mix(vTube>.5?0.:.1,1.25,night);');glowing(s,.8)
  }
  m.customProgramCacheKey=()=>'c1-signs';return m
 }
