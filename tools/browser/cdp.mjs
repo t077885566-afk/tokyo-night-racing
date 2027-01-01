@@ -28,7 +28,7 @@ export function serve(root,port=0,base='/'){
 }
 export async function launch(url,{width=1936,height=1119,x=0,y=0,flags=[],maximized=false}={}){
  const dir=mkdtempSync(join(tmpdir(),'tnr-edge-'))
- const child=spawn(BROWSER,['--remote-debugging-port=0','--user-data-dir='+dir,'--no-first-run','--no-default-browser-check','--disable-sync','--disable-extensions','--force-device-scale-factor=1',`--window-size=${width},${height}`,`--window-position=${x},${y}`,...(maximized?['--start-maximized']:[]),...flags,'about:blank'],{stdio:['ignore','ignore','pipe']})
+ const child=spawn(BROWSER,['--remote-debugging-port=0','--user-data-dir='+dir,'--mute-audio','--no-first-run','--no-default-browser-check','--disable-sync','--disable-extensions','--force-device-scale-factor=1',`--window-size=${width},${height}`,`--window-position=${x},${y}`,...(maximized?['--start-maximized']:[]),...flags,'about:blank'],{stdio:['ignore','ignore','pipe']})
  const ws=await new Promise((ok,no)=>{let b='';const t=setTimeout(()=>no(Error('browser did not start')),30000);child.stderr.on('data',d=>{b+=d;const m=/DevTools listening on (ws:\S+)/.exec(b);if(m){clearTimeout(t);ok(m[1])}})})
  const port=new URL(ws).port
  const page=(await getJson(`http://127.0.0.1:${port}/json`)).find(t=>t.type==='page')
