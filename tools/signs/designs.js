@@ -1,9 +1,7 @@
 // Invented shops and products for the C1 signs. Everything is drawn twice: once in colour and
 // once as light (white = lamp on, black = unlit), so the game can switch the signs on at night.
 // Runs in a browser page; tools/signs/atlas.mjs turns the two canvases into the texture.
-export const SIZE=2048
-/** x, y, w, h of every design: 16 tall, 12 billboards, 16 long. */
-export const TILES=[...Array.from({length:16},(_,i)=>[i*128,0,128,768]),...Array.from({length:12},(_,i)=>[i%4*512,768+(i>>2)*256,512,256]),...Array.from({length:16},(_,i)=>[i%4*512,1536+(i>>2)*128,512,128])]
+import {SIZE,TILES} from '../../src/c1/sign-tiles.js'
 const G='"Noto Sans JP"',M='"Yu Mincho"',R='"BIZ UDPGothic"'
 export function draw(canvas,light){
  const a=canvas.getContext('2d'),b=light.getContext('2d'),both=f=>{f(a,0);f(b,1)},grey=e=>{const v=Math.round(e*255);return `rgb(${v},${v},${v})`}

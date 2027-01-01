@@ -3,11 +3,11 @@
 import {serve,launch} from '../browser/cdp.mjs'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
-import {SIZE,TILES} from './designs.js'
+import {SIZE,TILES} from '../../src/c1/sign-tiles.js'
 const sharp=createRequire(new URL('../c1/build.mjs',import.meta.url))('sharp'),[,,out,preview]=process.argv
-const s=await serve(fileURLToPath(new URL('.',import.meta.url))),b=await launch(null,{flags:['--headless=new']})
-await b.send('Page.navigate',{url:s.url+'designs.js'});await b.until(`document.readyState==='complete'`)
-const [a,l]=(await b.evaluate(`(async()=>{document.documentElement.lang='ja';const m=await import('${s.url}designs.js'),c=[0,1].map(()=>document.body.appendChild(Object.assign(document.createElement('canvas'),{width:${SIZE},height:${SIZE},lang:'ja'})));m.draw(...c);if(!document.fonts.check('40px "Noto Sans JP"'))throw Error('Noto Sans JP is missing');return c.map(x=>x.toDataURL('image/png').split(',')[1])})()`)).map(x=>Buffer.from(x,'base64'))
+const s=await serve(fileURLToPath(new URL('../..',import.meta.url))),b=await launch(null,{flags:['--headless=new']})
+await b.send('Page.navigate',{url:s.url+'tools/signs/designs.js'});await b.until(`document.readyState==='complete'`)
+const [a,l]=(await b.evaluate(`(async()=>{document.documentElement.lang='ja';const m=await import('${s.url}tools/signs/designs.js'),c=[0,1].map(()=>document.body.appendChild(Object.assign(document.createElement('canvas'),{width:${SIZE},height:${SIZE},lang:'ja'})));m.draw(...c);if(!document.fonts.check('40px "Noto Sans JP"'))throw Error('Noto Sans JP is missing');return c.map(x=>x.toDataURL('image/png').split(',')[1])})()`)).map(x=>Buffer.from(x,'base64'))
 await b.close();s.close()
 const light=await sharp(l).greyscale().raw().toBuffer(),colour=await sharp(a).removeAlpha().raw().toBuffer(),px=Buffer.alloc(SIZE*SIZE*4)
 for(let i=0;i<SIZE*SIZE;i++){colour.copy(px,i*4,i*3,i*3+3);px[i*4+3]=77+Math.round(light[i]*178/255)}

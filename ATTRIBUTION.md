@@ -9,7 +9,8 @@
 |---|---|---|
 | 建築、地形、橋梁、道路面 | PLATEAU 加工 | `data/c1/provenance/sources.json` |
 | 建築用途、樓層數、牆與屋頂平均色 | PLATEAU 屬性與外觀貼圖統計，未散布原始貼圖 | `data/c1/provenance/facades.json` |
-| 立面圖樣、屋頂設備、陽台、無字招牌 | 本專案程式產生，非實測 | `src/c1/facade.js`、`tools/c1/city.mjs` |
+| 招牌與霓虹（虛構店名、商品與位置） | 本專案程式產生；文字以 Noto Sans JP、游明朝、BIZ UDPゴシック 繪成圖片，未附字型檔 | `tools/signs`、`src/c1/signs.js` |
+| 立面圖樣、屋頂設備、陽台 | 本專案程式產生，非實測 | `src/c1/facade.js`、`tools/c1/city.mjs` |
 | 道路面、人行道、中央島、綠地、水面範圍，一條大道的街道設施與樹木 | PLATEAU tran／frn／veg／地形加工 | `data/c1/provenance/facades.json` 的 `ground_*` |
 | 斑馬線與號誌位置、街燈、電線桿、護欄、販賣機、其餘樹木、路面圖樣 | 本專案程式推估，非實測 | `tools/c1/ground.mjs`、`src/c1/ground.js` |
 | 缺地形處的道路高程（172 筆） | 推估 | `data/c1/provenance/Synthetic.csv` |

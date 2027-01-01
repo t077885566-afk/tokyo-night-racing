@@ -7,15 +7,16 @@ import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {Decks,pack,K} from '../c1/city.mjs'
+import {NEON as TUBES,METAL} from '../../src/c1/sign-tiles.js'
 const [,,dir,atlas]=process.argv,need=createRequire(new URL('../c1/build.mjs',import.meta.url)),load=n=>import(pathToFileURL(need.resolve(n)))
 const {NodeIO}=await load('@gltf-transform/core'),{ALL_EXTENSIONS}=await load('@gltf-transform/extensions'),{MeshoptDecoder}=await load('meshoptimizer');await MeshoptDecoder.ready
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder}),json=f=>JSON.parse(readFileSync(join(dir,f)))
-const manifest=json('manifest.json'),{rows}=json('course.json'),{center}=json('access.json'),METAL=250
+const manifest=json('manifest.json'),{rows}=json('course.json'),{center}=json('access.json')
 const TALL=[0,16],BILL=[16,28],LONG=[28,44]
 // Light thrown on the wall, per design (printed by atlas.mjs, rounded).
 const GLOW=JSON.parse(readFileSync(new URL('glow.json',import.meta.url))).map(c=>{const m=Math.max(...c),k=(.25+.75*Math.sqrt(m))/m;return c.map(v=>v*k)})
 // Glass tubes are favoured where drivers look most.
-const NEON=new Set([2,5,9,13,17,21,24,30,34,38,42])
+const NEON=new Set(TUBES)
 const world=n=>{const m=n.getWorldMatrix(),p=n.getMesh().listPrimitives()[0],a=p.getAttribute('POSITION'),P=new Float32Array(a.getCount()*3),e=[];for(let i=0;i<a.getCount();i++){a.getElement(i,e);for(let k=0;k<3;k++)P[i*3+k]=m[k]*e[0]+m[4+k]*e[1]+m[8+k]*e[2]+m[12+k]}return {P,I:p.getIndices().getArray(),p}}
 // ---- distance to the course, decks, height field ---------------------------------------------------
 const cell=new Map();rows.forEach((r,i)=>{if(i%3)return;const k=Math.floor(r[0]/64)+','+Math.floor(r[1]/64);(cell.get(k)??cell.set(k,[]).get(k)).push(r)})
@@ -50,6 +51,7 @@ for(const id of Object.keys(manifest.zones)){
  for(const c of head)for(let i=c.from;i<c.from+c.count;i++){const q=j=>b.readUInt16LE(4+n+i*16+j*2),k=4+n+total*16+i*4,o={x:c.x+q(0)/256,y:c.y+q(1)/256,z:q(2)/128-20,yaw:q(3)/65535*2*Math.PI,l:q(4)/200,h:q(5)/200,d:q(6)/200,color:[b[k],b[k+1],b[k+2]],kind:b[k+3],big:i<c.from+c.big?1:0};if(o.kind===K.sign)blanks.push({...o,zone:id});else{keep.push(o);boxes.push(o)}}
  kits[id]=keep
 }
+if(!blanks.length)throw Error('These kits were furnished already; run tools/c1/build.mjs (or restore kit_*.bin) first.')
 // ---- collisions ------------------------------------------------------------------------------------
 const bins=new Map(),bin=o=>{const r=Math.hypot(o.l,o.d)/2,out=[];for(let i=Math.floor((o.x-r)/8);i<=Math.floor((o.x+r)/8);i++)for(let j=Math.floor((o.y-r)/8);j<=Math.floor((o.y+r)/8);j++)out.push(i+','+j);return out}
 const file=o=>{for(const k of bin(o))(bins.get(k)??bins.set(k,[]).get(k)).push(o)};boxes.forEach(file)
@@ -104,7 +106,7 @@ function take(list,{gap,limit,tiles,same,big,alone=0}){
 const spaced=(list,gap)=>{const out=[];for(const o of list.sort((a,b)=>b.score-a.score))if(!out.some(p=>Math.hypot(p.x-o.x,p.y-o.y)<gap))out.push(o);return out}
 const count={bill:take(spaced(found.bill,62),{gap:0,limit:60,tiles:BILL,same:150,big:1}),tall:take(spaced(found.tall,11),{gap:0,limit:230,tiles:TALL,same:70,big:1}),long:take(spaced(found.long,26),{gap:0,limit:110,tiles:LONG,same:90,big:1}),street:take(found.street,{gap:0,limit:700,tiles:LONG,same:30,big:0})}
 count.small=0;for(const b of blanks){ // the earlier blank boards keep their place and get a design
- const c=Math.cos(b.yaw),s=Math.sin(b.yaw),side=top(b.x-s*1.3,b.y+c*1.3)>top(b.x+s*1.3,b.y-c*1.3)?1:-1,nx=s*side,ny=-c*side,d=Math.max(.95,Math.min(1.5,b.h/6)),o={x:b.x+nx*(d-.95)/2,y:b.y+ny*(d-.95)/2,z:b.z,yaw:yawOf(nx,ny),l:.24,h:Math.min(b.h,d*6.9),d}
+ const c=Math.cos(b.yaw),s=Math.sin(b.yaw),side=top(b.x-s*1.3,b.y+c*1.3)>top(b.x+s*1.3,b.y-c*1.3)?1:-1,nx=s*side,ny=-c*side,d=Math.min(1.5,b.h/6),o={x:b.x+nx*(d-.95)/2,y:b.y+ny*(d-.95)/2,z:b.z,yaw:yawOf(nx,ny),l:.24,h:Math.min(b.h,d*6.9),d}
  if(free(o)&&!signs.some(q=>overlap(o,q))){found.small??=[];const t=Array.from({length:16},(_,i)=>i).map(t=>[t,Math.min(...signs.filter(q=>q.tile===t).map(q=>Math.hypot(q.x-o.x,q.y-o.y)),1e4)+Math.abs(Math.sin(t*7.7+o.x)*50)]).sort((p,q)=>q[1]-p[1])[0][0];signs.push({...o,zone:b.zone,tile:t,big:0});count.small++}
 }
 // A wing or a neighbour may stand in front of a wall: those signs go.
@@ -114,7 +116,9 @@ const out=Object.fromEntries(Object.keys(manifest.zones).map(z=>[z,[]])),put=(o,
 // How far the light may spread to the right, left, up and down before the wall ends (4 bits each, 0.22 m steps).
 for(const s of signs){
  const c=Math.cos(s.yaw),n=Math.sin(s.yaw),flat=s.l>s.d,back=-s.d/2-(flat?.7:.95),wall=u=>top(s.x+c*u+n*back,s.y+n*u-c*back),e=flat?s.l/2:.1,run=k=>{let r=0;while(r<15&&wall(k*(e+(r+1)*.22))>s.z+s.h*.6)r++;return r}
- const up=Math.max(0,Math.min(15,Math.floor((wall(0)-s.z-s.h)/.22)));s.extra=run(1)|run(-1)<<4|up<<8|15<<12
+ const up=Math.max(0,Math.min(15,Math.floor((wall(0)-s.z-s.h)/.22)));let right=run(1),left=run(-1)
+ if(s.w){const w=s.w,o=-w.ny*s.x+w.nx*s.y,a=w.hi-o-e,b=o-w.lo-e,k=v=>Math.max(0,Math.min(15,Math.floor(v/.22)));right=Math.min(right,k(w.side>0?a:b));left=Math.min(left,k(w.side>0?b:a))}
+ s.extra=right|left<<4|up<<8|15<<12
  s.room=0;while(s.room<40&&top(s.x+n*(s.room+1.5),s.y-c*(s.room+1.5))<s.z-1)s.room++
 }
 

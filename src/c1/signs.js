@@ -1,15 +1,12 @@
 // Lit signs of the C1 city. signs_<zone>.bin has the layout of the kit files (see plant() in
 // facade.js); `shade` holds the light a design gives off and, in its last byte, the design.
 import * as T from 'three'
-import {SIZE,TILES} from '../../tools/signs/designs.js'
-const METAL=250
-/** Designs made of glass tubes. */
-export const NEON=[2,5,9,13,17,21,24,30,34,38,42]
+import {SIZE,TILES,NEON,METAL} from './sign-tiles.js'
 const PLACE=`float ya=place.w*6.2831853;mat3 turn=mat3(cos(ya),0.,-sin(ya),0.,1.,0.,sin(ya),0.,cos(ya));`
 const MOVE=`vec3(place.x*255.99609,place.z*511.99219-20.,-place.y*255.99609)`
 /** The picture: colour, with the lit parts in alpha (see tools/signs/atlas.mjs). */
 export async function signTexture(bytes,anisotropy){
- const t=new T.Texture(await createImageBitmap(new Blob([bytes],{type:'image/webp'}),{premultiplyAlpha:'none',colorSpaceConversion:'none'}))
+ const image=await createImageBitmap(new Blob([bytes],{type:'image/webp'}),{premultiplyAlpha:'none',colorSpaceConversion:'none'}),t=new T.Texture(image);t.addEventListener('dispose',()=>image.close())
  t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=T.SRGBColorSpace;t.anisotropy=anisotropy;t.needsUpdate=true;return t
 }
 const tiles=()=>TILES.map(([x,y,w,h])=>new T.Vector4(x/SIZE,y/SIZE,w/SIZE,h/SIZE))
