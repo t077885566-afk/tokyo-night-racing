@@ -166,7 +166,7 @@ def ready(node):
     def world(k,m=Matrix()):
         o=next(c for c in node[k].children if c.type=='MESH');q=m@o.matrix_world;return BVHTree.FromPolygons([q@v.co for v in o.data.vertices],[tuple(p.vertices) for p in o.data.polygons]),o,q
     still=world('Body')
-    for i in range(0,21,2):
+    for i in range(21):
         u=i/20;l=world('DoorL',doors.pose(1,u));hit_=still[0].overlap(l[0]);c=[l[2]@l[1].data.polygons[b].center for a,b in hit_]
         print('## clearance',u,'touching',len(set(b for a,b in hit_)),[[round(f(q[j] for q in c),2) for f in(min,max)] for j in range(3)] if c else '',flush=True)
     if src:

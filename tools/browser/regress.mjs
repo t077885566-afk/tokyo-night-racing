@@ -85,12 +85,24 @@ await Promise.all([
   await go(1240,0);await sleep(500);await t.shot('deck');await t.press('KeyN');await sleep(400);await t.shot('deck-day')
   await go(2700,0);await sleep(4000);await t.shot('west-day');t.check(await t.evaluate('[...tnrC1.sectors.cache.keys()].length')>=2,'zones')
  }),
+ scenario('doors',async t=>{
+  const d=k=>t.evaluate('tnrC1.doors.'+k),full=()=>t.until('tnrC1.doors.amount===1',9000,50),shut=()=>t.until('tnrC1.doors.amount===0',9000,50)
+  await t.click('input[value=c1]');await t.click('input[value=FreeRoam]');await t.race();t.check(!(await d('moving')),'shut at the start')
+  await t.press('KeyO');await sleep(700);await t.shot('half');await full();await sleep(600);await t.shot('night');await t.press('KeyN');await sleep(700);await t.shot('day')
+  await t.press('KeyC');await sleep(500);t.check(!(await d('showing'))&&await d('open'),'C leaves the walk-round view');await t.shot('high');await t.press('KeyO');await shut()
+  await t.press('KeyC');await sleep(400);await t.press('KeyO');await full();t.check(!(await t.evaluate(`document.getElementById('game').classList.contains('cabin-view')`)),'opened from the seat shows the outside');await t.press('KeyO');await shut();await sleep(200);t.check(await t.evaluate(`document.getElementById('game').classList.contains('cabin-view')`),'back in the seat');await t.shot('seat')
+  await t.press('KeyC');await t.press('KeyC');await t.press('KeyO');await full();await t.press('Escape');await sleep(200);await t.press('Escape');t.check(await d('open'),'pause keeps the doors')
+  await t.key('down','KeyW');await sleep(250);t.check(!(await d('open'))&&!(await d('showing')),'driving off shuts the doors');await shut();await t.press('KeyO');await sleep(100);t.check(!(await d('moving')),'locked while driving');t.check((await t.text('drift')).includes('停車'),'says why');await t.shot('driving');await t.key('up','KeyW')
+  for(const [row,lat] of [[1350,1.8],[1350,-1.8]]){await t.evaluate(`{const c=tnrC1.race;Object.assign(c.p,c.at(c.view.d[${row}],${lat}),{speed:0,slip:0});tnrC1.snap()}`);await sleep(300);await t.press('KeyO');await full();await t.shot('covered'+(lat>0?'-left':'-right'));await t.press('KeyO');await shut()}
+  await t.press('KeyR');await sleep(100);await t.press('KeyO');await sleep(500);await t.press('KeyR');await sleep(100);t.check(!(await d('moving')),'respawn shuts the doors')
+ }),
  scenario('mobile',async t=>{
   await t.click('input[value=mobile]');await t.click('input[value=c1]');await sleep(200);await t.shot('menu');await t.race()
   t.check(await t.visible('touch-controls'),'touch controls');await t.evaluate(`{const b=document.querySelector('[data-drive=boost]');b.setPointerCapture=()=>{};b.dispatchEvent(new PointerEvent('pointerdown',{pointerId:7,button:0,bubbles:true}))}`)
   await t.until(`+document.getElementById('speed').textContent>60`,10000,50).catch(()=>t.check(false,'nitro latch drives'));t.check(await t.evaluate(`document.querySelector('[data-drive=boost]').classList.contains('latched')`),'latched')
   await t.evaluate(`for(const [i,k] of [[8,'brake'],[9,'left']]){const b=document.querySelector('[data-drive='+k+']');b.setPointerCapture=()=>{};b.dispatchEvent(new PointerEvent('pointerdown',{pointerId:i,button:0,bubbles:true}));if(k==='brake')b.dispatchEvent(new PointerEvent('pointerup',{pointerId:i,bubbles:true}))}`)
   await sleep(250);t.check(await t.evaluate('Math.abs(tnrC1.race.p.slip)>.02'),'brake drift');await t.shot('drive');t.check(await t.visible('touch-respawn'),'respawn button')
+  await t.press('KeyR');await t.evaluate(`{const b=document.querySelector('[data-drive=boost]');if(b.classList.contains('latched'))b.dispatchEvent(new PointerEvent('pointerdown',{pointerId:11,button:0,bubbles:true}))}`);await t.evaluate(`dispatchEvent(new Event('blur'))`).catch(()=>{});await t.press('Escape');await t.until('Math.abs(tnrC1.race.p.speed)<.5',9000,50);await t.click('#touch-doors');await t.until('tnrC1.doors.amount===1',9000,50).catch(()=>t.check(false,'touch doors'));await t.shot('doors')
  },{w:844,h:390,touch:true}),
  scenario('load-failure',async t=>{
   await t.click('input[value=c1]');await t.click('#start');await t.until(`!document.getElementById('loading-retry').hidden`,30000);await sleep(1500);t.check((await t.text('loading-text')).includes('tower.glb'),'failure reason shown');await t.shot('panel')

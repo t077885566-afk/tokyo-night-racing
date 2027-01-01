@@ -10,6 +10,7 @@ import {street,V} from './street.js'
 import {createLook} from './look.js'
 import {plant} from './facade.js'
 import {createCabin,EYE} from './cabin.js'
+import {bindDoors,createDoors} from './doors.js'
 import {wrongWay} from '../gearbox.js'
 export const QUALITY=['low','medium','high']
 const COLORS=[0xcb122b,0x2985ff,0xffc725,0x16c496,0xb96afb,0xededeb]
@@ -71,13 +72,16 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  if(sectors.error)throw Error('分區 '+sectors.error+' 載入失敗')
  look.tower(tower);look.bayside(bayside);gate.bind(bayside);scene.add(tower,bayside,structure,equipment)
  const models=COLORS.map((c,i)=>look.car(bodies[BODIES[i]],c,BODIES[i]));scene.add(...models.map(m=>m.body))
- if(mirrors)cabin=createCabin(bodies.cockpit,mirrors,COLORS[0])
+ // The cabin seen through the open doors is a second copy of the cockpit, drawn only while they move or stand open.
+ const doors=createDoors();let interior=null
+ if(mirrors){cabin=createCabin(bodies.cockpit,mirrors,COLORS[0]);interior=cabin.exterior();models[0].body.add(interior)}
+ const swing=bindDoors(models[0].body)
  const lights=Array.from({length:[1,2,4][level]},()=>new T.PointLight(0xffcc83,0,27,1.65)),beam=new T.SpotLight(0xf2fbff,0,58,.42,.7,1.35);scene.add(...lights,beam,beam.target)
  bayside.traverse(o=>{if(!o.isMesh)return;if(/Louvers|Bolts|Edge_studs/.test(o.name))o.visible=level>0;for(const k of ['map','normalMap','roughnessMap'])if(o.material[k])o.material[k].anisotropy=[1,4,8][level]})
  const lamps=[...road.lamps]
  for(const i of [1117,1144,1171,1198,1225,1252,1279,1306,1379]){const [x,y,z,nx,ny]=course.rows[i],u=i>1320?1.82:-1.82;lamps.push(V([x+nx*u,y+ny*u,z],7.63))}
  for(let i=1330;i<1372;i+=4){const [x,y,z,nx,ny]=course.rows[i];for(const u of [-2.93,2.93])lamps.push(V([x+nx*u,y+ny*u,z],5.64))}
- let race=grid,mode='Competition',dark=night,high=false,snap=true,acc=0,lapStart=0,shown=''
+ let race=grid,mode='Competition',dark=night,high=false,snap=true,acc=0,lapStart=0,shown='',clock=0
  function theme(n){dark=n;look.theme(n);beam.intensity=n?190:0}
  // Compile and upload everything now. The accepted build stalled for more than
  // a second when the bayside materials were first linked in the middle of a lap.
@@ -98,6 +102,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  if(rearTarget){link(rearTarget).then(()=>{mirrorsReady=true},()=>{});theme(night)}
  for(const [g,n] of counts)g.instanceCount=n
  for(const o of hidden)o.visible=false;for(const o of culled)o.frustumCulled=true
+ if(interior)interior.visible=false
  gate.setMode('Competition');mark('warmup',t);ready=true;progress(1,'完成')
  const forward=new T.Vector3(),front=new T.Vector3(),left=new T.Vector3(),pos=new T.Vector3(),dest=new T.Vector3(),aim=new T.Vector3(),rig=new T.Object3D()
  function pose(){
@@ -107,14 +112,14 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  }
  pose()
  return {
-  scene,camera,marks,sectors,gate,COLORS,course,pos,front,left,cabin,
+  scene,camera,marks,sectors,gate,COLORS,course,pos,front,left,cabin,doors,
   drawCabin(){cabin.draw(renderer,scene,dark,camera.fov,Math.atan2(forward.x,forward.z),SUN)},
   get race(){return race},get cars(){return race.cars},get length(){return race.L},get mode(){return mode},get night(){return dark},
   get onLink(){return race.road==='LINK'},get nearRamp(){return !!race.nearRamp},get mirrorsReady(){return mirrorsReady},
   start(next){
    mode=next==='FreeRoam'?'FreeRoam':'Competition'
    gate.setMode(mode);race=mode==='FreeRoam'?roam(course,gate):routeFor('Competition',course).create()
-   for(const c of race.cars)Object.assign(c,{best:Infinity,drift:false});lapStart=acc=0;snap=true;pose()
+   for(const c of race.cars)Object.assign(c,{best:Infinity,drift:false});lapStart=acc=0;snap=true;doors.reset();pose()
   },
   /** Fixed 120 Hz steps; `drive(step)` is asked once per step. */
   advance(dt,drive,after){
@@ -126,16 +131,22 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
     if(p.lapCount>lap){p.best=Math.min(p.best,race.state.time-lapStart);lapStart=race.state.time}
    }
   },
-  respawn(){race.respawn();snap=true},
+  respawn(){race.respawn();doors.reset();snap=true},
   theme,setNight:theme,snap(){snap=true},
-  view(kind,dt,{stop=false,seat=0,orbit=null}={}){
-   pose();const p=race.p
-   models[0].body.position.copy(pos);models[0].body.lookAt(aim.copy(pos).add(front));models[0].update(p,dt,stop);models[0].body.visible=kind!=='cockpit'
+  view(kind,dt,{stop=false,seat=0,orbit=null,drive=false}={}){
+   pose();const p=race.p,wide=doors.tick(dt,{speed:p.speed,drive,view:kind}),show=doors.showing&&orbit===null
+   swing(wide);if(interior&&(interior.visible=wide>0))interior.userData.sync(dark)
+   models[0].body.position.copy(pos);models[0].body.lookAt(aim.copy(pos).add(front));models[0].update(p,dt,stop);models[0].body.visible=kind!=='cockpit'||show||orbit!==null
    for(const c of race.cars.slice(1)){
     const m=models[c.slot];m.body.visible=mode==='Competition'&&!c.finish;if(!m.body.visible)continue
     m.body.position.set(c.x,c.z+.045,-c.y);const a=race.at(c.distance+2,c.lateral);m.body.lookAt(a.x,a.z+.045,-a.y);m.update(c,dt,false)
    }
    if(orbit!==null){camera.position.set(pos.x+Math.sin(orbit)*7.5,pos.y+2.4,pos.z+Math.cos(orbit)*7.5);camera.lookAt(pos.x,pos.y+.7,pos.z);snap=true}
+   else if(show){
+    // Front three-quarter view from the side with more road, slowly swaying.
+    clock+=dt;const c=race.t.sample(p.x,p.y,p.i),room=c.lateral*Math.cos(p.yaw-c.angle)>0?-1:1,a=Math.atan2(forward.x,forward.z)+room*(.62+.2*Math.sin(clock*.5))
+    camera.position.set(pos.x+Math.sin(a)*5.6,pos.y+1.55,pos.z+Math.cos(a)*5.6);camera.lookAt(pos.x,pos.y+.78,pos.z);snap=true
+   }
    else if(kind==='cockpit'){camera.position.copy(pos).addScaledVector(front,-EYE.back).addScaledVector(left,seat);camera.position.y+=EYE.height;aim.copy(camera.position).addScaledVector(front,28);aim.y-=.65;camera.lookAt(aim);snap=true}
    else if(kind==='hood'){camera.position.copy(pos).addScaledVector(front,.72);camera.position.y+=1.12;aim.copy(camera.position).addScaledVector(front,28);aim.y-=1.6;camera.lookAt(aim);snap=true}
    else{
@@ -143,7 +154,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
     rig.position.copy(dest);rig.lookAt(aim);rig.rotateY(Math.PI)
     camera.position.lerp(dest,snap?1:1-Math.exp(-10*dt));camera.quaternion.slerp(rig.quaternion,snap?1:1-Math.exp(-12*dt));snap=false
    }
-   const fov=kind==='cockpit'?64:(kind==='hood'?66:high?63:60)+Math.min(9,Math.abs(p.speed)*.215);camera.fov+=(fov-camera.fov)*(kind===shown?1-Math.exp(-4*dt):1);shown=kind;camera.updateProjectionMatrix()
+   const fov=show?50:kind==='cockpit'?64:(kind==='hood'?66:high?63:60)+Math.min(9,Math.abs(p.speed)*.215);camera.fov+=(fov-camera.fov)*((show?'doors':kind)===shown?1-Math.exp(-4*dt):1);shown=show?'doors':kind;camera.updateProjectionMatrix()
    if(this.eye){const {at,to,fov:f}=this.eye;camera.position.set(...at);camera.lookAt(...to);camera.fov=f||55;camera.updateProjectionMatrix();snap=true} // fixed viewpoint for comparisons (?debug)
    beam.position.copy(pos).addScaledVector(front,2.15);beam.position.y+=.6;beam.target.position.copy(pos).addScaledVector(front,13)
    // Nearest lamps carry the few real lights.

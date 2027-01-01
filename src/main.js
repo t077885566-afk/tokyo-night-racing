@@ -128,8 +128,8 @@ function pause(){if(mode==='race'||mode==='countdown'){clearTouch();mode='pause'
 function resume(){if(mode!=='pause')return;mode=countdown>0?'countdown':'race';$('overlay').classList.add('hidden');audioStart()}
 function finish(){clearTouch();mode='finish';const p=player(),place=ranking(cars).indexOf(p)+1;$('resultTag').textContent='RACE COMPLETE';$('resultTitle').textContent=place===1?'優勝！':'完賽！';$('resultText').textContent='排名 '+place+' / 6　｜　總時間 '+fmt(p.finish)+'\n最快單圈 '+fmt(p.best);$('resume').hidden=true;$('overlay').classList.remove('hidden');$('notice').textContent=''}
 $('start').onclick=reset;$('restart').onclick=reset;$('pause').onclick=pause;$('resume').onclick=resume;$('home').onclick=()=>{mode='menu';if(c1.active){c1.start();cars=c1.session.cars}else cars=newCars();camReady=false;keys.clear();clearTouch();$('hud').hidden=true;$('overlay').classList.add('hidden');$('menu').classList.remove('hidden')};$('sound').onclick=()=>{sound=!sound;$('sound').textContent='音效：'+(sound?'開啟':'關閉');if(sound)audioStart()};
-const valid=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','KeyC','KeyR','KeyN'];
-addEventListener('keydown',e=>{if(valid.includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;if(e.code==='Escape')pause();if(e.code==='KeyR'&&mode!=='menu'){if(c1.active){if(mode==='race')c1.session.respawn()}else reset()}if(e.code==='KeyN'&&c1.active)c1.toggleNight();if(e.code==='KeyC')nextView()});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();if(mode==='race'||mode==='countdown')pause()});
+const valid=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','KeyC','KeyR','KeyN','KeyO'];
+addEventListener('keydown',e=>{if(valid.includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;if(e.code==='Escape')pause();if(e.code==='KeyR'&&mode!=='menu'){if(c1.active){if(mode==='race')c1.session.respawn()}else reset()}if(e.code==='KeyN'&&c1.active)c1.toggleNight();if(e.code==='KeyO')c1.toggleDoors();if(e.code==='KeyC')nextView()});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();if(mode==='race'||mode==='countdown')pause()});
 // Independent pointer IDs allow simultaneous throttle, steering and boost.
 const touchPointers=createTouchInput(), touchControls=$('touch-controls'), mobileAssist=createMobileAssist();
 const nitroButton=touchControls.querySelector('[data-drive=boost]');
@@ -143,7 +143,7 @@ function syncTouch(){const show=mobile()&&(mode==='race'||mode==='countdown');if
 function syncDevice(){
  const enabled=mobile();game.classList.toggle('mobile-mode',enabled);
  document.querySelectorAll('input[name="deviceMode"]').forEach(i=>i.checked=i.value===deviceMode);
- $('device-hint').textContent=enabled?'手機：點按氮氣自動噴射，再點停止；輕點煞車＋轉向漂移；停住後按住煞車倒車':'WASD / 方向鍵移動 · S 煞車／停住後倒車 · SPACE 甩尾 · SHIFT 氮氣 · C 切換視角'+(track.theme==='c1'?' · R 重生 · N 日夜':'');
+ $('device-hint').textContent=enabled?'手機：點按氮氣自動噴射，再點停止；輕點煞車＋轉向漂移；停住後按住煞車倒車':'WASD / 方向鍵移動 · S 煞車／停住後倒車 · SPACE 甩尾 · SHIFT 氮氣 · C 切換視角'+(track.theme==='c1'?' · R 重生 · N 日夜 · O 停車開關車門':'');
  renderer.setPixelRatio(c1?.active?c1.pixelRatio(enabled):Math.min(devicePixelRatio,enabled?1.15:1.7));syncTouch();
 }
 document.querySelectorAll('input[name="deviceMode"]').forEach(i=>i.addEventListener('change',()=>{if(i.checked){deviceMode=i.value;try{localStorage.setItem('tnr.device-mode',deviceMode)}catch{}syncDevice()}}));
@@ -155,7 +155,7 @@ touchControls.querySelectorAll('[data-drive]').forEach(button=>{
  for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,end);
  button.addEventListener('contextmenu',e=>e.preventDefault());
 });
-$('touch-respawn').onclick=()=>{if(c1.active&&mode==='race')c1.session.respawn()};$('touch-night').onclick=()=>c1.toggleNight();
+$('touch-respawn').onclick=()=>{if(c1.active&&mode==='race')c1.session.respawn()};$('touch-night').onclick=()=>c1.toggleNight();$('touch-doors').onclick=()=>c1.toggleDoors();
 $('touch-camera').onclick=nextView;
 addEventListener('blur',clearTouch);document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTouch();keys.clear();if(mode==='race'||mode==='countdown')pause()}});
 syncDevice();

@@ -14,6 +14,8 @@ def pose(s,t):
     """World transform of a leaf, t=0 shut to 1 open; the game animates the same way."""
     e=lambda a,b:(lambda u:u*u*(3-2*u))(max(0,min(1,(t-a)/(b-a))))
     h=HINGE(s);return Matrix.Translation(h)@Matrix.Rotation(-s*SWING*e(0,.25),4,'Z')@Matrix.Rotation(LIFT*e(.10,1),4,'X')@Matrix.Translation(-h)
+# The leaf: the corner at the hinge is cut back and the rear edge has more air, because both move towards the frame first.
+LEAF=[(-.693,.706) if q==(-.700,.750) else q for q in EDGE];LEAF.insert(LEAF.index((-.693,.706))+1,(-.664,.777));LEAF=[(y-.011,z) if y>.37 else (y,z) for y,z in LEAF]
 def inset(p,d):
     o=[];n=len(p);area=sum(p[i][0]*p[(i+1)%n][1]-p[(i+1)%n][0]*p[i][1] for i in range(n));k=1 if area>0 else -1
     for i in range(n):
@@ -26,7 +28,7 @@ def boolean(target,v,f,mat,op,tries=0):
     if not(1e-4<v1<v0-1e-5):
         target.data=old;assert tries<6,'door cut failed';boolean(target,[Vector(p)+Vector((.0003,.0002,-.00025))*(tries+1) for p in v],f,mat,op,tries+1)
 def bevelled(s): # the leaf narrows towards the cabin, so it clears the frame as it swings out
-    k=[[Vector((s*x,q[0],q[1])) for q in subdivide([(*q,0) for q in inset(EDGE,d)],.04)] for x,d in((INNER,GAP),(.87,GAP),(1.35,GAP))];c=[inset(EDGE,GAP),inset(EDGE,.032)]
+    k=[[Vector((s*x,q[0],q[1])) for q in subdivide([(*q,0) for q in inset(LEAF,d)],.04)] for x,d in((INNER,GAP),(.87,GAP),(1.35,GAP))];c=[inset(LEAF,GAP),inset(LEAF,.032)]
     n=[max(1,round((Vector(b)-Vector(a)).length/.04)) for a,b in zip(c[0],c[0][1:]+c[0][:1])];k[0]=[Vector((s*INNER,*Vector(a).lerp(Vector(b),i/m))) for a,b,m in zip(c[1],c[1][1:]+c[1][:1],n) for i in range(m)];return ring(k,True)
 def within(poly,y,z):
     r=False
@@ -51,7 +53,7 @@ def cut(body,cabin):
     """body: closed solid; cabin: the thin glass house."""
     out=[]
     for s in(1,-1):
-        o=copy(body,s,'leaf');boolean(o,*bevelled(s),'Lacquer','INTERSECT');w=copy(cabin,s,'window');half(w,s);knife(w,inset(EDGE,GAP),'in');out+=[o,w]
+        o=copy(body,s,'leaf');boolean(o,*bevelled(s),'Lacquer','INTERSECT');w=copy(cabin,s,'window');half(w,s);knife(w,inset(LEAF,GAP),'in');out+=[o,w]
     knife(cabin,EDGE,'out')
     for s in(1,-1):boolean(body,*ring([[Vector((s*x,q[0],q[1])) for q in subdivide([(*q,0) for q in EDGE],.04)] for x in(INNER-.02,1.35)],True),'Lacquer','DIFFERENCE')
     room=[(-.722,-1.00),(.722,-1.00),(.722,.50),(-.722,.50)];boolean(body,*ring([[Vector((x,y,z)) for x,y in room] for z in(.150,1.3)],True),'Black','DIFFERENCE')
