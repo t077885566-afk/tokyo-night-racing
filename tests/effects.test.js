@@ -5,10 +5,10 @@ import {normalizeEffects,loadEffects,saveEffects,resolveEffects} from '../src/ef
 import {pyramid,glows} from '../src/c1/post.js'
 import {Smoke,PUFF} from '../src/c1/smoke.js'
 test('effect switches survive broken saves and follow the quality until they are touched',()=>{
- const none=normalizeEffects();assert.deepEqual(none,{bloom:null,grade:null,smoke:null})
+ const none=normalizeEffects();assert.deepEqual(none,{bloom:null,grade:null,smoke:null,mirror:null})
  for(const bad of [null,3,'x',{bloom:'yes',grade:1}])assert.deepEqual(normalizeEffects(bad),none)
  const box={},store={getItem:k=>box[k]??null,setItem:(k,v)=>{box[k]=v}};saveEffects({...none,bloom:false},store);assert.deepEqual(loadEffects(store),{...none,bloom:false});assert.deepEqual(loadEffects({getItem:()=>'{'}),none)
- assert.deepEqual(resolveEffects(none,'high'),{bloom:true,grade:true,smoke:true});assert.equal(resolveEffects(none,'low').bloom,false)
+ assert.deepEqual(resolveEffects(none,'high'),{bloom:true,grade:true,smoke:true,mirror:true});assert.equal(resolveEffects(none,'low').bloom,false);assert.equal(resolveEffects(none,'low').mirror,false);assert.equal(resolveEffects(none,'high',true).mirror,false)
  assert.equal(resolveEffects(none,'low',true).grade,false);assert.equal(resolveEffects({...none,bloom:true},'low',true).bloom,true)
 })
 test('the blur pyramid halves and ends before it vanishes',()=>{
