@@ -1,5 +1,5 @@
 {
- "version": "1.4.5",
+ "version": "1.4.6",
  "source": "Phase4A2a",
  "files": {
   "equipment.glb": {
@@ -48,9 +48,9 @@
    "triangles": 125324
   },
   "kit_53393588.bin": {
-   "bytes": 259092,
-   "sha256": "772a0b3b2649c2236027487bd8daacd72b5584a1a3d54e5cffee707da497693e",
-   "boxes": 12865
+   "bytes": 257912,
+   "sha256": "5bdf32add7ebca2c88ffd0b16ba33774106ea1305f278c33f002cfabcdc164fb",
+   "boxes": 12806
   },
   "trees_53393588.bin": {
    "bytes": 7692,
@@ -78,9 +78,9 @@
    "triangles": 198382
   },
   "kit_53393598.bin": {
-   "bytes": 111960,
-   "sha256": "b6ae88c78647223a5e2edea163ca0919986a323186a3d15f39de8946c27a3853",
-   "boxes": 5511
+   "bytes": 111500,
+   "sha256": "2f8210384996dde6c513dc6c88d4b552143dea51515b2811fe726118cf4404f1",
+   "boxes": 5488
   },
   "trees_53393598.bin": {
    "bytes": 9668,
@@ -108,9 +108,9 @@
    "triangles": 646543
   },
   "kit_city.bin": {
-   "bytes": 1716896,
-   "sha256": "f254ae79d9039c017411ff4796d7c64706cd8a521e915f33915ce06ffee6edaf",
-   "boxes": 85177
+   "bytes": 1704276,
+   "sha256": "fb454c26b1f011110e73dd3f5aa47d9dfbad814e35f3e914d335aac9a91a24d4",
+   "boxes": 84546
   },
   "trees_city.bin": {
    "bytes": 188732,
@@ -144,6 +144,40 @@
    "bytes": 1065516,
    "sha256": "53c5ba84a83037c5d9bdae5200f79099e050c08ae4dc859ba33411843f8876d9",
    "triangles": 71010
+  },
+  "signs_53393588.bin": {
+   "bytes": 3232,
+   "sha256": "2cfec6e59b341e7bd1f77ff799e6df92781e14e03e7a631020936983f93d3456",
+   "boxes": 139
+  },
+  "signs_53393598.bin": {
+   "bytes": 1520,
+   "sha256": "4849e6b1db6c835f52ace948065ade60313c44f3d20cc24ebd2355cdab18ac9e",
+   "boxes": 57
+  },
+  "signs_53393691.bin": {
+   "bytes": 8,
+   "sha256": "7d424dd89bf7e10fcd1d8cdd6a1419daea7db77bb9d480ceae1752b86ee21684",
+   "boxes": 0
+  },
+  "signs_53394508.bin": {
+   "bytes": 8,
+   "sha256": "7d424dd89bf7e10fcd1d8cdd6a1419daea7db77bb9d480ceae1752b86ee21684",
+   "boxes": 0
+  },
+  "signs_53394509.bin": {
+   "bytes": 8,
+   "sha256": "7d424dd89bf7e10fcd1d8cdd6a1419daea7db77bb9d480ceae1752b86ee21684",
+   "boxes": 0
+  },
+  "signs_city.bin": {
+   "bytes": 43760,
+   "sha256": "40fe117edab0103e493727fa54496397f35b617a94d86a9affb94151d2f640aa",
+   "boxes": 1937
+  },
+  "signs.webp": {
+   "bytes": 900468,
+   "sha256": "52622969aca0f112b0f821bb1b96be92b7fdd58fda473b11ddf86a7c0d001076"
   }
  },
  "zones": {

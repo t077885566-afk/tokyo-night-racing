@@ -1,5 +1,6 @@
 // Builds public/assets/c1 and data/c1 from an accepted Phase4A2a folder.
 // node build.mjs <Phase4A2a directory> <survey directory from survey.mjs>
+// Afterwards hang the signs: node tools/signs/place.mjs public/assets/c1 <signs.webp from tools/signs/atlas.mjs>
 import {NodeIO,Document} from '@gltf-transform/core'
 import {ALL_EXTENSIONS,EXTMeshoptCompression} from '@gltf-transform/extensions'
 import {quantize,reorder,textureCompress,prune,dedup} from '@gltf-transform/functions'
@@ -18,7 +19,7 @@ for(const d of [out,data,join(data,'nav'),join(data,'provenance')])mkdirSync(d,{
 await MeshoptEncoder.ready;await MeshoptDecoder.ready
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder})
 const json=f=>JSON.parse(readFileSync(join(src,f),'utf8').replace(/^\uFEFF/,''))
-const zones=json('zones.json'),manifest={version:'1.4.5',source:'Phase4A2a',files:Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(out,'manifest.json'))).files).filter(([n])=>/^(akari|cockpit|rival-\w+)\.glb$/.test(n))),zones:{}}
+const zones=json('zones.json'),manifest={version:'1.4.6',source:'Phase4A2a',files:Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(out,'manifest.json'))).files).filter(([n])=>/^(akari|cockpit|rival-\w+)\.glb$/.test(n))),zones:{}}
 const list=doc=>doc.getRoot().listNodes().filter(n=>n.getMesh())
 const triangles=doc=>doc.getRoot().listMeshes().flatMap(m=>m.listPrimitives()).reduce((s,p)=>s+(p.getIndices()?.getCount()??p.getAttribute('POSITION').getCount())/3,0)
 async function write(doc,name){

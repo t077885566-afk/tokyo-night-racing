@@ -80,6 +80,7 @@ await Promise.all([
  scenario('free-roam',async t=>{
   await t.click('input[value=c1]');await t.click('input[value=FreeRoam]');await t.race();t.check((await t.text('lap')).includes('自由'),'roam hud')
   t.check(await t.evaluate(`tnrC1.gate.links.map(l=>l.open).join()`)==='true,false','ramp state')
+  t.check(await t.evaluate(`(()=>{let n=0;tnrC1.scene.traverse(o=>{if(o.isMesh&&o.material.customProgramCacheKey?.()==='c1-signs')n+=o.userData.count});return n})()`)>1500,'signs')
   const go=(row,lat)=>t.evaluate(`{const c=tnrC1.race;Object.assign(c.p,c.at(c.view.d[${row}],${lat}),{speed:0});tnrC1.snap()}`)
   await go(1140,2.6);await sleep(500);t.check((await t.text('drift')).includes('靠左'),'ramp hint '+await t.text('drift'));await t.shot('split')
   await go(1240,0);await sleep(500);await t.shot('deck');await t.press('KeyN');await sleep(400);await t.shot('deck-day')
