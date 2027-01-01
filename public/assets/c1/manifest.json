@@ -1,5 +1,5 @@
 {
- "version": "1.4.4",
+ "version": "1.4.5",
  "source": "Phase4A2a",
  "files": {
   "equipment.glb": {
@@ -13,9 +13,9 @@
    "triangles": 16604
   },
   "akari.glb": {
-   "bytes": 615432,
-   "sha256": "213b26cfcfdb0f9b650abfcf8374a5969baf488c6529033ffbb3599de41ab7d7",
-   "triangles": 56438
+   "bytes": 677148,
+   "sha256": "391bcc63f3474c91fa87d5387f030b983ead9c5fc9f7190d6bacbb4ad31a03e9",
+   "triangles": 60588
   },
   "structure.glb": {
    "bytes": 945052,
@@ -141,9 +141,9 @@
    "triangles": 53464
   },
   "cockpit.glb": {
-   "bytes": 1046848,
-   "sha256": "8f3061fe490dda5fd641b433973f221d96a9d71bb15acb9029669d14ac27e034",
-   "triangles": 70470
+   "bytes": 1065516,
+   "sha256": "53c5ba84a83037c5d9bdae5200f79099e050c08ae4dc859ba33411843f8876d9",
+   "triangles": 71010
   }
  },
  "zones": {

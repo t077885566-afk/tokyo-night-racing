@@ -8,11 +8,11 @@ import bpy,bmesh,os,sys,math
 import numpy as np
 from mathutils import Vector,Matrix
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','car'))
-from cabin import C as CABIN
+from cabin import C as CABIN,EDGE,HINGE as _H
 A=sys.argv[sys.argv.index('--')+1:];SRC,OUT=A[0],A[1];PREVIEW=A[2] if len(A)>2 else None
 SEAT=.36;EYE=(-SEAT,.15,.935)
 LOW=Vector((0,0,-.06));shift=Vector((0,0,0));door='' # the furniture sits lower than it was drawn; door names the leaf being built
-HINGE=lambda s:Vector((s*.80,-.76,.46))
+HINGE=lambda s:Vector(_H(s))
 bpy.ops.wm.read_factory_settings(use_empty=True);S=bpy.context.scene
 rng=np.random.default_rng(7);parts=[]
 
@@ -45,6 +45,8 @@ def material(name,color,rough=.6,metal=0,emit=None,alpha=1,grain=0,weave=False,c
 material('Leather',(.026,.028,.032),.58,grain=.7);material('Suede',(.020,.021,.024),.95,grain=.35);material('Accent',(.17,.018,.022),.6,grain=.7)
 material('Plastic',(.014,.015,.017),.5);material('Gloss',(.006,.006,.008),.12);material('Satin',(.36,.37,.39),.3,1);material('Carbon',(.05,.05,.05),.32,0,weave=True,coat=1)
 material('Liner',(.045,.047,.052),1);material('Stitch',(.42,.05,.055),.8);material('Ambient',(0,0,0),1,emit=(.1,.75,.85));material('Amber',(0,0,0),1,emit=(1,.42,.08))
+material('Pillar',(.045,.047,.052),1) # as the lining, but left out when the cabin is seen from outside
+material('Seam',(.01,.01,.012),.5) # exterior shut lines and mirror stalks
 material('Paint',(.45,.012,.018),.28,.35,coat=1);material('Black',(.01,.01,.012),.5);material('Glass',(.02,.03,.035),.05,alpha=.07);material('Band',(.004,.006,.01),.4,alpha=.55)
 material('Screen',(0,0,0),.3);material('Mirror',(0,0,0),.1)
 
@@ -125,10 +127,10 @@ def cut(name,mat,keep,xf=None):
     n.data.polygons.foreach_set('material_index',[0]*len(n.data.polygons));project(n);parts.append(n);print('## cut',name,len(me.polygons));return n
 MIR=lambda c:abs(c.x)>.80 and -.72<c.y<-.49 and .80<c.z<.96 # door mirror and its stalks
 top=lambda c,n:not MIR(c) and (n.z>.10 and c.z>.30 and c.y<-1.16-.16*(1-min(1,abs(c.x)/.7)**2) or abs(c.x)>.60 and -1.35<c.y<-.76 and n.z>.10 and c.z>.45 or abs(c.x)>.745 and -1.3<c.y<.75 and c.z>.50 and n.z>-.3)
-cut('Lacquer','Paint',top);cut('Black','Black',lambda c,n:top(c,n) and c.z>.45)
+cut('Lacquer','Paint',top);cut('Black','Seam',lambda c,n:top(c,n) and c.z>.45)
 def swell(v): # door mirrors 1.25x about their stalk so they stay readable
     b=Vector((math.copysign(.86,v.x),-.60,.84));return b+(v-b)*1.25
-cut('Lacquer','Paint',lambda c,n:MIR(c),swell);cut('Carbon','Black',lambda c,n:abs(c.x)>.73 and -.72<c.y<-.49 and .76<c.z<.96,swell)
+cut('Lacquer','Paint',lambda c,n:MIR(c),swell);cut('Carbon','Seam',lambda c,n:abs(c.x)>.73 and -.72<c.y<-.49 and .76<c.z<.96,swell)
 for o in src:bpy.data.objects.remove(o,do_unlink=True)
 
 # ---- glass house -------------------------------------------------------------
@@ -146,10 +148,10 @@ def pillar(s):
     for i in range(9):
         t=i/8;c=screen_at(t,s);d=(screen_at(min(1,t+.05),s)-screen_at(max(0,t-.05),s)).normalized();o=Vector((s,0,.25)).normalized();o=(o-d*o.dot(d)).normalized();k=d.cross(o)*(1 if s>0 else -1)
         w,h=.038-.008*t,.026;rows.append([c+o*(w*.55+math.cos(a)*w)+k*(math.sin(a)*h) for a in[j/10*math.tau for j in range(10)]])
-    loft('pillar',rows,'Liner',ring=True,cap=True)
+    loft('pillar',rows,'Pillar',ring=True,cap=True)
     tube([screen_at(t/8,s*.985)+Vector((-s*.004,.012,-.006)) for t in range(9)],.0045,'Black') # seal
     # Rail above the side window, then the upper door edge.
-    tube([cabin(q,s)+Vector((s*.012,0,-.012)) for q in np.linspace(2.8,5.2,9)],.022,'Liner')
+    tube([cabin(q,s)+Vector((s*.012,0,-.012)) for q in np.linspace(2.8,5.2,9)],.022,'Pillar')
 mirrored(pillar)
 RS=np.linspace(2.84,5.4,14);loft('roof',[[cabin(q,u)+Vector((0,.004,-.020)) for u in np.linspace(-1,1,17)] for q in RS],'Liner',thick=.010)
 def roof(x,y): # underside of the headlining
@@ -245,6 +247,23 @@ def doors(s):
     # Triangular mirror base inside the pillar foot.
     loft('sail',[[(s*.745,-.80,.79),(s*.742,-.60,.80)],[(s*.722,-.63,.872),(s*.722,-.585,.872)]],'Plastic',thick=.012,bevel=.003);door=''
 mirrored(doors);shift=Vector((0,0,0))
+def inside(y,z):
+    r=False
+    for (a,b),(c,d) in zip(EDGE,EDGE[1:]+EDGE[:1]):
+        if (b>z)!=(d>z) and y<(c-a)*(z-b)/(d-b)+a:r=not r
+    return r
+def split(o): # trim beyond the shut line stays on the car
+    h=HINGE(1 if o['g']=='DoorL' else -1);b=bmesh.new();b.from_mesh(o.data)
+    for (y0,z0),(y1,z1) in zip(EDGE,EDGE[1:]+EDGE[:1]):
+        lo=(min(y0,y1),min(z0,z1));hi=(max(y0,y1),max(z0,z1));near=[f for f in b.faces if all(min(v.co[k]+h[k] for v in f.verts)<=hi[k-1] and max(v.co[k]+h[k] for v in f.verts)>=lo[k-1] for k in(1,2))]
+        if near:bmesh.ops.bisect_plane(b,geom=near+list({e for f in near for e in f.edges})+list({v for f in near for v in f.verts}),dist=1e-5,plane_co=Vector((0,y0,z0))-h,plane_no=(0,z1-z0,y0-y1))
+    out=[f for f in b.faces if not inside(*(f.calc_center_median()+h)[1:])]
+    if not out:b.free();return
+    if len(out)==len(b.faces):b.free();o.data.transform(Matrix.Translation(h));o['g']='Shell';return
+    b.faces.index_update();ids=[f.index for f in out];k=b.copy();k.faces.ensure_lookup_table();gone=[k.faces[i] for i in ids]
+    keep=set(gone);bmesh.ops.delete(k,geom=[f for f in k.faces if f not in keep],context='FACES');bmesh.ops.delete(b,geom=out,context='FACES')
+    e=o.copy();e.data=o.data.copy();S.collection.objects.link(e);k.to_mesh(e.data);k.free();e.data.transform(Matrix.Translation(h));e['g']='Shell';parts.append(e);b.to_mesh(o.data);b.free()
+for o in [o for o in parts if o['g'] in('DoorL','DoorR')]:split(o)
 # Side mirrors: the shell comes from the body, the glass is a live screen.
 for s,n in((1,'MirrorL'),(-1,'MirrorR')):
     m0=[(.865,.838),(.875,.915),(.925,.940),(1.030,.918),(1.045,.875),(1.010,.835)];q=[swell(Vector((s*(.955+(a-.955)*.90),-.508,.885+(b-.885)*.90)))+Vector((0,.004,0)) for a,b in m0]

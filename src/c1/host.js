@@ -7,7 +7,7 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
  const blocked=!!window.TNR_OFFLINE||location.protocol==='file:'
  const mirrors=loadMirrors(),clock=t=>Number.isFinite(t)?Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0'):'--'
  bindMirrorControls($('mirror-options'),mirrors)
- let session=null,abort=null,built='',seated=''
+ let session=null,abort=null,built='',seated='',told=0
  const choice={mode:'Competition',time:'night',quality:'medium'}
  const allowed={mode:['Competition','FreeRoam'],time:['night','day'],quality:['low','medium','high']}
  for(const k of Object.keys(choice)){
@@ -47,22 +47,27 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
   get roaming(){return session?.mode==='FreeRoam'},
   start(){session.start(choice.mode);session.theme(choice.time==='night')},
   toggleNight(){if(!session)return;choice.time=session.night?'day':'night';session.theme(choice.time==='night');sync();try{localStorage.setItem('tnr.c1.time',choice.time)}catch{}},
-  syncHud(){for(const id of ['touch-respawn','touch-night'])$(id).hidden=!session;$('mirror-options').hidden=!session;if(!session)game.classList.remove('cabin-view')},
+  syncHud(){for(const id of ['touch-respawn','touch-night','touch-doors'])$(id).hidden=!session;$('mirror-options').hidden=!session;if(!session)game.classList.remove('cabin-view')},
+  /** Key O or the touch button: only on the road, and only while the car stands. */
+  toggleDoors(){if(!session||bench||state().mode!=='race')return;const d=session.doors,was=d.open;if(!d.toggle(session.race.p.speed)&&!was)told=performance.now()+1600},
   update(dt){
    const p=session.race.p,m=mobile(),a=assist()
    session.advance(dt,step=>{if(bench)return session.race.pilot();if(m)a.step(step,{steer:raw().steer,speed:p.speed,energy:p.boost});return drive()},()=>{if(m)a.finishFrame(p.boost)})
    if(m)indicators()
   },
-  hint(){if(session.sectors.error)return '分區 '+session.sectors.error+' 載入失敗，行駛不受影響';if(session.race.p.ghost)return '重生保護';if(session.mode!=='FreeRoam')return '';return session.onLink?'支線':session.nearRamp?'靠左進入支線':'自由行駛'},
+  hint(){if(performance.now()<told)return '停車後才能開車門';if(session.doors.open)return '車門開啟';if(session.sectors.error)return '分區 '+session.sectors.error+' 載入失敗，行駛不受影響';if(session.race.p.ghost)return '重生保護';if(session.mode!=='FreeRoam')return '';return session.onLink?'支線':session.nearRamp?'靠左進入支線':'自由行駛'},
   render(dt){
-   const {mode,view,driverSide}=state(),menu=mode==='menu',inside=view==='cockpit'&&!menu,p=session.race.p,d=mode==='race'&&!bench?drive():{}
-   const seat=eyeSide(driverSide),cabin=session.cabin
-   session.view(menu?'low':view,mode==='pause'?0:dt,{stop:!!(p.gear==='R'?d.accel:d.brake),seat,orbit:menu?performance.now()*.00012:null})
+   const {mode,view,driverSide}=state(),menu=mode==='menu',p=session.race.p,d=mode==='race'&&!bench?drive():{}
+   const seat=eyeSide(driverSide),cabin=session.cabin,doors=session.doors
+   session.view(menu?'low':view,mode==='pause'?0:dt,{stop:!!(p.gear==='R'?d.accel:d.brake),seat,drive:!!(d.accel||d.brake),orbit:menu?performance.now()*.00012:null})
+   const inside=view==='cockpit'&&!menu&&!doors.showing
    game.classList.toggle('cockpit-view',inside);game.classList.toggle('cabin-view',inside)
-   if(inside){
-    if(seated!==driverSide){seated=driverSide;cabin.seat(driverSide)}
+   if(seated!==driverSide){seated=driverSide;cabin.seat(driverSide)}
+   if(inside||doors.moving){
     const roam=session.mode==='FreeRoam';cabin.setMode(mirrors.mode)
     cabin.gauges(p,{lap:roam?'自由':Math.min(3,p.lapCount+1)+'/3',title:roam?'FREE ROAM':'TOKYO C1',time:clock(session.race.state?.time??0),best:clock(p.best),place:roam?0:session.race.ranking().indexOf(p)+1},dt)
+   }
+   if(inside){
     const auto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false
     if(session.mirrorsReady&&mirrors.mode!=='off')cockpit.updateMirrors(session.scene,session.pos,forward(),session.left,dt,{settings:mirrors,shape:GLASS});renderer.shadowMap.autoUpdate=auto
    }else cockpit.hide()

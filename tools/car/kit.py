@@ -109,8 +109,9 @@ def wheels():
 def clean(o):
     select(o);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.remove_doubles(threshold=.0004);bpy.ops.mesh.dissolve_degenerate(threshold=.0004);bpy.ops.object.mode_set(mode='OBJECT');bpy.ops.object.shade_smooth_by_angle(angle=math.radians(24))
     m=o.modifiers.new('w','WEIGHTED_NORMAL');m.keep_sharp=True;bpy.ops.object.modifier_apply(modifier='w')
-def finish(body,name,plate):
-    """Joins by wheel, builds the node tree, exports, then renders. plate: y and z of its face."""
+def finish(body,name,plate,pivots={},ready=None):
+    """Joins by wheel, builds the node tree, exports, then renders. plate: y and z of its face.
+    pivots: extra moving groups and their origin; ready(): called after the export, before the previews."""
     clean(body)
     groups={}
     for o in list(parts):groups.setdefault(o['g'],[]).append(o)
@@ -118,6 +119,9 @@ def finish(body,name,plate):
         e=bpy.data.objects.new(n,None);S.collection.objects.link(e);e.parent=p;e.location=loc;return e
     pos={'FrontL':(TR,-AX,WR),'FrontR':(-TR,-AX,WR),'RearL':(TR,AX,WR),'RearR':(-TR,AX,WR)};node={'Body':empty(name)}
     for k,p in pos.items():node[k]=empty(k,p);node['Spin'+k]=empty('Spin'+k,p=node[k])
+    for k,p in pivots.items():
+        node[k]=empty(k,p)
+        for o in groups[k]:o.data.transform(Matrix.Translation(-Vector(p)))
     tri=0
     for g,os in groups.items():
         for x in S.objects:x.select_set(x in os)
@@ -128,6 +132,7 @@ def finish(body,name,plate):
     print('##',{g+' '+m.name:sum(len(p.vertices)-2 for p in o.data.polygons if p.material_index==i) for o in S.objects if o.type=='MESH' for g in [o.name] for i,m in enumerate(o.data.materials)});print('## triangles',tri,'size',[round(max(p[i] for p in b)-min(p[i] for p in b),3) for i in range(3)])
     bpy.ops.export_scene.gltf(filepath=OUT,export_format='GLB',export_yup=True)
 
+    if ready:ready(node)
     # ---- studio previews ----------------------------------------------------------------------------------
     if VIEWS==['none']:sys.exit(0)
     S.render.engine='CYCLES';S.cycles.device='CPU';S.cycles.samples=64 if FINAL else 20;S.cycles.use_denoising=True;S.cycles.denoiser='OPENIMAGEDENOISE';S.cycles.max_bounces=5
@@ -142,7 +147,7 @@ def finish(body,name,plate):
         l=bpy.data.lights.new('a','AREA');l.shape='RECTANGLE';l.size,l.size_y,l.energy,l.color=sx,sy,e,c;o=bpy.data.objects.new('a',l);S.collection.objects.link(o);o.location=p;o.rotation_euler=(Vector(t)-Vector(p)).to_track_quat('-Z','Y').to_euler()
     area((0,.6,4.4),(0,.3,0),1.5,6.0,190);bpy.context.view_layer.objects.active=S.objects['a'];S.objects['a'].visible_glossy=False;area((1.9,.2,3.6),(.4,.1,.4),.22,6,60);area((-1.9,.2,3.6),(-.4,.1,.4),.22,6,60);area((5,-3.5,2.2),(0,-.5,.5),1.0,4,170,(1,.97,.93));area((-5,-2.5,2.2),(0,-.5,.5),1.0,4,120,(.9,.95,1));area((3.5,5,2.4),(0,.8,.6),4,1.0,190);area((-4,5,2.0),(0,1,.6),3,1.0,150,(.9,.95,1));area((0,-6.5,1.8),(0,-1,.4),4,.7,90)
     cam=bpy.data.cameras.new('c');co=bpy.data.objects.new('c',cam);S.collection.objects.link(co);S.camera=co
-    V={'front':((0,-8.2,.95),(0,0,.56),58),'side':((8.8,0,.95),(0,0,.52),58),'rear':((0,8.2,1.05),(0,0,.58),58),'front34':((4.1,-5.6,1.35),(.05,-.15,.48),50),'rear34':((-4.2,5.4,1.75),(0,.15,.50),50),'rearlow':((3.3,5.4,.62),(.05,.35,.50),47),'tail':((1.9,4.6,1.25),(.0,1.6,.50),62),'top':((0,-.01,9),(0,0,.4),36)}
+    V={'front':((0,-8.2,.95),(0,0,.56),58),'side':((8.8,0,.95),(0,0,.52),58),'rear':((0,8.2,1.05),(0,0,.58),58),'front34':((4.1,-5.6,1.35),(.05,-.15,.48),50),'rear34':((-4.2,5.4,1.75),(0,.15,.50),50),'rearlow':((3.3,5.4,.62),(.05,.35,.50),47),'tail':((1.9,4.6,1.25),(.0,1.6,.50),62),'door34':((4.9,-4.6,1.9),(.1,-.25,.80),42),'doorside':((8.8,0,1.1),(0,0,.86),50),'doorfront':((0,-8.2,1.2),(0,0,.86),50),'doorin':((2.75,1.55,1.45),(.10,-.25,.55),40),'top':((0,-.01,9),(0,0,.4),36)}
     for k,(p,t,l) in V.items():
         if VIEWS and k not in VIEWS:continue
         cam.lens=l;co.location=p;co.rotation_euler=(Vector(t)-Vector(p)).to_track_quat('-Z','Y').to_euler();S.render.filepath=PRE+k+'.png';bpy.ops.render.render(write_still=True)

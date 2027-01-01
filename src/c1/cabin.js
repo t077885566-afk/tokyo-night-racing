@@ -2,6 +2,7 @@
 // drawn over the world with the same lens, so it never shakes or clips against the city.
 import * as T from 'three'
 import {normalizeDriverSide} from '../cockpit.js'
+import {INSIDE_ONLY} from './doors.js'
 export const EYE={height:.935,back:.15,side:.36}
 /** Width / height and vertical field of view of each mirror glass. */
 export const GLASS={center:{aspect:4.03,fov:26},left:{aspect:1.71,fov:40},right:{aspect:1.71,fov:40}}
@@ -67,8 +68,17 @@ export function createCabin(root,mirrors,paint){
   for(const m of strips)m.emissiveIntensity=night?1:.35
   const clear=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);if(mode==='both'){renderer.clearDepth();renderer.render(strip,flat)}renderer.autoClear=clear
  }
+ /** The same cabin for the car seen from outside with its doors open; geometry and materials are shared. */
+ function exterior(){
+  const copy=new T.Group(),inner=root.clone();copy.add(inner);const drop=[]
+  inner.traverse(o=>{if(!o.isMesh)return;if(INSIDE_ONLY.test(o.name))drop.push(o);else if(o.name==='MirrorC')o.material=dark;else o.receiveShadow=true})
+  for(const o of drop)o.removeFromParent()
+  const seatAt=inner.getObjectByName('Driver'),hands=inner.getObjectByName('WheelSpin')
+  copy.userData.sync=night=>{seatAt.position.copy(driver.position);hands.rotation.copy(wheel.rotation);for(const m of strips)m.emissiveIntensity=night?1:.35}
+  return copy
+ }
  seat(side);resize(1);setMode('both')
- return {scene,camera,seat,resize,setMode,gauges,draw,
+ return {scene,camera,exterior,seat,resize,setMode,gauges,draw,
   dispose(){
    scene.remove(root);for(const m of meshes){m.geometry.dispose();for(const a of [m.material].flat()){for(const v of Object.values(a))if(v?.isTexture&&!v.isRenderTargetTexture){v.dispose();v.source?.data?.close?.()}a.dispose()}}
    for(const x of owned)x.dispose()}
