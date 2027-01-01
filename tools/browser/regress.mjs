@@ -36,8 +36,10 @@ await Promise.all([
  scenario('c1-race',async t=>{
   await t.click('input[value=c1]');await sleep(300);await t.shot('menu');await t.race()
   await t.key('down','KeyW');await sleep(3500);const v=await speed(t.text);t.check(v>60,'speed '+v);await t.shot('low');
-  await t.key('down','KeyA');await sleep(250);t.check(await t.evaluate('tnrC1.race.p.steer>0'),'A steers left');await t.key('up','KeyA')
-  await t.key('down','KeyD');await sleep(300);t.check(await t.evaluate('tnrC1.race.p.steer<0'),'D steers right');await t.key('up','KeyD')
+  // Race time, not wall time, so that a busy machine does not fail the steering.
+  const raced=async s=>{const wall=Date.now(),from=await t.evaluate('tnrC1.race.state.time');await t.until(`tnrC1.race.state.time>=${from+s}`,15000,15);console.log(`     ${s} s of racing took ${((Date.now()-wall)/1000).toFixed(2)} s`)}
+  await t.key('down','KeyA');await raced(.25);t.check(await t.evaluate('tnrC1.race.p.steer>0'),'A steers left');await t.key('up','KeyA')
+  await t.key('down','KeyD');await raced(.3);t.check(await t.evaluate('tnrC1.race.p.steer<0'),'D steers right');await t.key('up','KeyD')
   await t.key('down','ShiftLeft');await sleep(900);t.check(await t.evaluate('tnrC1.race.p.boost<95'),'nitro drains');await t.key('up','ShiftLeft')
   await t.press('KeyC');await sleep(900);await t.shot('high');await t.press('KeyC');await sleep(900);await t.shot('cockpit');t.check(await t.evaluate(`document.getElementById('game').classList.contains('cabin-view')&&!!tnrC1.cabin`),'3D cabin');await t.press('Escape');t.check(await t.evaluate(`(()=>{const d=document.getElementById('mirror-options');d.open=true;d.querySelector('[value=glass]').click();const y=d.querySelector('#mirror-yaw');y.value=9;y.dispatchEvent(new Event('input'));const s=JSON.parse(localStorage.getItem('tnr.mirrors'));return !d.hidden&&s.mode==='glass'&&s.center.yaw===9})()`),'mirror settings');await t.press('Escape');await t.press('KeyC');await sleep(400);await t.shot('hood');for(let i=0;i<2;i++)await t.press('KeyC');await sleep(700)
   await t.press('KeyN');await sleep(500);t.check(!(await t.evaluate('tnrC1.night')),'night toggle');await t.shot('high-day');for(let i=0;i<3;i++)await t.press('KeyC');await sleep(700);await t.shot('low-day')
