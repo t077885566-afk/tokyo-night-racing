@@ -62,7 +62,9 @@ export function createPost(renderer,level,on){
  const draw=(material,target)=>{quad.material=material;renderer.setRenderTarget(target);renderer.render(scene,camera)}
  return {
   /** Everything drawn until end() goes through the effects. */
-  begin(){want=on();if(!want.bloom&&!want.grade){if(main)release();want=null;return}prepare();renderer.setRenderTarget(main)},
+  begin(need=false){want=on();if(!want.bloom&&!want.grade&&!need){if(main)release();want=null;return}prepare();renderer.setRenderTarget(main)},
+  /** What has been drawn since begin(), for the drops on the windscreen. */
+  get picture(){return main},
   end(night){
    if(!want)return
    const auto=renderer.autoClear

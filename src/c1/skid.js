@@ -10,24 +10,24 @@ export function grip(p,brake){
  return [Math.max(.8*stop,.3*slide),Math.max(.8*stop,.3*slide),Math.max(.5*stop,.95*slide),Math.max(.5*stop,.95*slide)]
 }
 export class Skids{
- constructor(limit){
-  this.limit=limit;this.next=0;this.used=0;this.time={value:0};this.trails=new Map();this.dirty=[]
+ constructor(limit,wet={value:0}){
+  this.limit=limit;this.next=0;this.used=0;this.time={value:0};this.trails=new Map();this.dirty=[];this.wet=wet
   const g=this.geometry=new T.BufferGeometry(),index=new Uint32Array(limit*6)
   for(let i=0;i<limit;i++)index.set([0,2,1,1,2,3].map(k=>i*4+k),i*6)
   this.position=new T.BufferAttribute(new Float32Array(limit*12),3);this.mark=new T.BufferAttribute(new Float32Array(limit*16),4)
   this.position.usage=this.mark.usage=T.DynamicDrawUsage
   g.setIndex(new T.BufferAttribute(index,1));g.setAttribute('position',this.position);g.setAttribute('mark',this.mark);g.setDrawRange(0,0)
-  this.material=new T.ShaderMaterial({uniforms:{time:this.time,haze:{value:.0013}},transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,
+  this.material=new T.ShaderMaterial({uniforms:{time:this.time,haze:{value:.0013},wet:this.wet},transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,
    vertexShader:'attribute vec4 mark;varying vec4 vMark;varying float vFar;void main(){vMark=mark;vec4 v=modelViewMatrix*vec4(position,1.);vFar=-v.z;gl_Position=projectionMatrix*v;}',
    // mark: across -1..1, metres along, strength, time of birth
-   fragmentShader:`uniform float time,haze;varying vec4 vMark;varying float vFar;
+   fragmentShader:`uniform float time,haze,wet;varying vec4 vMark;varying float vFar;
    float h(float n){return fract(sin(n*91.7)*4375.5);}
    void main(){float age=time-vMark.w;if(age>${LIFE}.)discard;
     float x=vMark.x,w=fwidth(x),rib=(x+1.)*2.5,k=floor(rib),blur=clamp(w*2.5,0.,1.);
     float tread=mix(.68+.32*smoothstep(.06,.2,abs(fract(rib)-.5)*-1.+.5),.9,blur)*mix(.8+.2*h(k+3.),.9,blur);
     float patchy=.84+.16*sin(vMark.y*2.3+k)*sin(vMark.y*.71+k*2.);
     float a=vMark.z*tread*patchy*smoothstep(1.+w,1.-w-.12,abs(x))*(1.-smoothstep(${(LIFE*.55).toFixed(1)},${LIFE}.,age));
-    gl_FragColor=vec4(.0,.0,.002,a*.74*exp(-vFar*vFar*haze*haze));}`})
+    gl_FragColor=vec4(.0,.0,.002,a*.74*(1.-.75*wet)*exp(-vFar*vFar*haze*haze));}`})
   this.mesh=new T.Mesh(g,this.material);this.mesh.name='Skids';this.mesh.frustumCulled=false
  }
  /** One physics step of one car; `height(x,y)` is the road surface there. */

@@ -15,27 +15,31 @@ import {compiled} from './compile.js'
 import {LAMPS} from './shade.js'
 import {Skids,grip} from './skid.js'
 import {Smoke} from './smoke.js'
+import {Rain,covered} from './rain.js'
+import {createMirror} from './wet.js'
 import {wrongWay} from '../gearbox.js'
 export const QUALITY=['low','medium','high']
 const COLORS=[0xcb122b,0x2985ff,0xffc725,0x16c496,0xb96afb,0xededeb]
 // Body of each grid slot; slot 0 is the player.
 const BODIES=['akari','rival-gt','rival-flat','rival-drop','rival-gt','rival-drop'],CARS=[...new Set(BODIES)]
-const SUN=new T.Vector3(-64,82,37)
+const SUN=new T.Vector3(-64,82,37),UP=new T.Vector3(0,1,0)
+/** In the wet the tyres throw up water with speed and hardly smoke. */
+export const spray=(p,marks)=>{const mist=Math.max(0,Math.min(1,(Math.abs(p.speed)-12)/40))*.6;return marks.map((m,w)=>w<2?m*.5:mist?.42+.58*Math.min(1,mist+.2*m):0)}
 const frame=()=>new Promise(r=>setTimeout(r,0))
 /** Everything the Tokyo C1 circuit owns. Creating it downloads, builds and
  * pre-compiles the scene; dispose() releases every GPU resource again. */
-export async function createC1(renderer,{quality='medium',night=true,mobile=false,signal,progress=()=>{},mirrors=null}={}){
+export async function createC1(renderer,{quality='medium',night=true,rain=false,mobile=false,signal,progress=()=>{},mirrors=null}={}){
  const marks=[],mark=(event,start,extra)=>marks.push({event,at:Math.round(start),ms:+(performance.now()-start).toFixed(1),...extra})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.08,1800),level=QUALITY.indexOf(quality)
  const saved={exposure:renderer.toneMappingExposure,shadows:renderer.shadowMap.enabled,type:renderer.shadowMap.type}
- let disposed=false,look,sectors,road,cabin,skids,smoke
+ let disposed=false,look,sectors,road,cabin,skids,smoke,drizzle,mirror
  const rearTarget=mirrors?.[0].rt??null
  const releaseTree=root=>{scene.remove(root);root.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();for(const m of [o.material].flat())if(!look?.isShared(m)){for(const v of Object.values(m))if(v?.isTexture){v.dispose();v.source?.data?.close?.()}m.dispose()}})}
  function dispose(){
   if(disposed)return;disposed=true
   for(const id of [...sectors?.cache.keys()??[]])sectors.unload(id)
   for(const o of [...scene.children])if(o!==road?.group)releaseTree(o)
-  road?.dispose();look?.dispose();cabin?.dispose();skids?.dispose();smoke?.dispose();scene.clear()
+  road?.dispose();look?.dispose();cabin?.dispose();skids?.dispose();smoke?.dispose();drizzle?.dispose();mirror?.dispose();scene.clear()
   Object.assign(renderer.shadowMap,{enabled:saved.shadows,type:saved.type});renderer.toneMappingExposure=saved.exposure;renderer.renderLists.dispose()
  }
  try{
@@ -77,8 +81,9 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  if(signal?.aborted)throw new DOMException('aborted','AbortError')
  if(sectors.error)throw Error('分區 '+sectors.error+' 載入失敗')
  look.tower(tower);look.bayside(bayside);gate.bind(bayside);scene.add(tower,bayside,structure,equipment)
- road.dress(look.deck.asphalt,look.deck.concrete);skids=new Skids([1500,4000,8000][mobile?0:level]);scene.add(skids.mesh)
+ road.dress(look.deck.asphalt,look.deck.concrete);skids=new Skids([1500,4000,8000][mobile?0:level],look.wet.wet);scene.add(skids.mesh)
  smoke=new Smoke([70,150,280][mobile?0:level],skids.time,look.shade.lamps,look.shade.night);scene.add(smoke.mesh)
+ drizzle=new Rain([1400,3600,6500][mobile?0:level],look.shade.lamps,look.shade.night);scene.add(drizzle.mesh);mirror=createMirror(renderer,level,look.wet)
  const models=COLORS.map((c,i)=>look.car(bodies[BODIES[i]],c,BODIES[i],!i));scene.add(...models.map(m=>m.body))
  // The cabin seen through the open doors is a second copy of the cockpit, drawn only while they move or stand open.
  const doors=createDoors();let interior=null
@@ -89,8 +94,8 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  const lamps=[...road.lamps]
  for(const i of [1117,1144,1171,1198,1225,1252,1279,1306,1379]){const [x,y,z,nx,ny]=course.rows[i],u=i>1320?1.82:-1.82;lamps.push(V([x+nx*u,y+ny*u,z],7.63))}
  for(let i=1330;i<1372;i+=4){const [x,y,z,nx,ny]=course.rows[i];for(const u of [-2.93,2.93])lamps.push(V([x+nx*u,y+ny*u,z],5.64))}
- let race=grid,mode='Competition',dark=night,high=false,snap=true,acc=0,lapStart=0,shown='',clock=0
- function theme(n){dark=n;look.theme(n);beam.intensity=n?56:0}
+ let race=grid,mode='Competition',dark=night,wet=rain,flow=new T.Vector3(),high=false,snap=true,acc=0,lapStart=0,shown='',clock=0
+ function theme(n){dark=n;look.theme(n,wet);beam.intensity=n?56:wet?10:0;drizzle.on=wet;cabin?.wiper.show(wet)}
  // Compile and upload everything now. The accepted build stalled for more than
  // a second when the bayside materials were first linked in the middle of a lap.
  const t=performance.now(),hidden=[],culled=[]
@@ -104,7 +109,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  progress(.82,'編譯材質');let mirrorsReady=!rearTarget
  const link=target=>Promise.all([!night,night].map(n=>{theme(n);renderer.setRenderTarget(target);const c=compiled(renderer,scene,camera);renderer.setRenderTarget(null);return c}))
  if(cabin){cabin.scene.environment=scene.environment;cabin.resize(innerWidth/innerHeight)}
- await Promise.all([link(null),cabin&&compiled(renderer,cabin.scene,cabin.camera)]);mark('link',t)
+ await Promise.all([link(null),cabin&&compiled(renderer,cabin.scene,cabin.camera),cabin&&compiled(renderer,cabin.wiper.group,cabin.camera)]);mark('link',t)
  if(signal?.aborted)throw new DOMException('aborted','AbortError')
  for(const [i,n] of [!night,night].entries()){const d=performance.now();progress(.92+.04*i,'上傳貼圖');theme(n);renderer.render(scene,camera);cabin?.draw(renderer,scene,n,64,0,SUN);await frame();mark('first draw',d)}
  if(rearTarget){link(rearTarget).then(()=>{mirrorsReady=true},()=>{});theme(night)}
@@ -121,7 +126,14 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  pose()
  return {
   scene,camera,marks,smoke,sectors,gate,COLORS,course,pos,front,left,cabin,doors,
-  drawCabin(){cabin.draw(renderer,scene,dark,camera.fov,Math.atan2(forward.x,forward.z),SUN)},
+  get rain(){return wet},
+  weather(next){if(next===wet)return;wet=next;if(!wet)mirror.release();theme(dark)},
+  /** Draws the picture the wet road reflects; to be called before the scene itself. */
+  reflect(on){if(wet&&on&&mirror.possible&&mirrorsReady)mirror.draw(scene,camera,flow.copy(pos).addScaledVector(UP,-.045),front,left,look.deck.asphalt);else if(mirror.active)mirror.release()},
+  get reflecting(){return mirror.active},
+  /** The road mirror is made for the main view only; the car's own mirrors go without. */
+  plain(draw){const u=look.wet.mirrorOn,was=u.value;u.value=0;draw();u.value=was},
+  drawCabin(behind=null){cabin.draw(renderer,scene,dark,camera.fov,Math.atan2(forward.x,forward.z),SUN,behind)},
   get race(){return race},get cars(){return race.cars},get length(){return race.L},get mode(){return mode},get night(){return dark},
   get onLink(){return race.road==='LINK'},get nearRamp(){return !!race.nearRamp},get mirrorsReady(){return mirrorsReady},
   start(next){
@@ -133,7 +145,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
   advance(dt,drive,after){
    acc+=Math.min(.09,dt);const p=race.p
    while(acc>=step&&p.finish===null){
-    const lap=p.lapCount,input=drive(step);race.tick(input);skids.time.value+=step;const marks=grip(p,input.brake);skids.add(p,marks,(x,y)=>race.t.sample(x,y,p.i).z);smoke.add(p,marks,step);acc-=step;after?.()
+    const lap=p.lapCount,input=drive(step);race.tick(input);skids.time.value+=step;const marks=grip(p,input.brake);skids.add(p,marks,(x,y)=>race.t.sample(x,y,p.i).z);smoke.add(p,wet?spray(p,marks):marks,step);look.wet.wetTime.value=(look.wet.wetTime.value+step)%600;acc-=step;after?.()
     p.drift=Math.abs(p.slip)>.03
     const facing=Math.cos(p.yaw-(p.angle??p.yaw));wrongWay(p,p.speed*facing,facing,step)
     if(p.lapCount>lap){p.best=Math.min(p.best,race.state.time-lapStart);lapStart=race.state.time}
@@ -172,6 +184,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
    bayside.visible=Math.hypot(p.x-952,p.y+270)<900
    sectors.update(p,mobile,level===2);const next=reveal.shift();if(next)next.visible=true
    for(const e of sectors.cache.values())if(e.visible)for(const o of e.obj?.children??[])if(o.name==='PlantRoot')o.userData.lod(camera.position,...reach)
+   const dry=covered(row,race.road==='LINK');drizzle.tick(dt,flow.copy(forward).multiplyScalar(p.speed),camera,innerHeight,dry,beam.position,front);cabin?.wiper.tick(dt,p.speed,dry,dark)
    look.tick(pos,camera);look.shade.tick(lights,dark);skids.flush();smoke.flush()
   },
   resize(){cabin?.resize(innerWidth/innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()},

@@ -94,14 +94,28 @@ await Promise.all([
  }),
  scenario('effects',async t=>{
   // Each switch works alone, the whole picture stays visible, and nothing is left on when all are off.
-  const on=()=>t.evaluate(`[...document.querySelectorAll('#effect-options input')].map(i=>+i.checked).join('')`),flip=k=>t.evaluate(`document.querySelector('#effect-options input[name=${k}]').click()`)
+  const on=()=>t.evaluate(`[...document.querySelectorAll('#effect-options input[name]')].map(i=>+i.checked).join('')`),flip=k=>t.evaluate(`document.querySelector('#effect-options input[name=${k}]').click()`)
   const targets=()=>t.evaluate('tnrC1.scene&&!!tnrHost.glowing')
-  await t.click('input[value=c1]');await t.race();await t.press('Escape');t.check(await on()==='111','all on at medium');await sleep(300);t.check(await targets(),'target in use');await t.shot('all')
-  await flip('bloom');await sleep(300);t.check(await targets(),'grading alone');await flip('bloom');await flip('grade');await sleep(300);t.check(await targets(),'glow alone');await flip('bloom');await flip('smoke');await sleep(300);t.check(await on()==='000'&&!await targets(),'off frees the target');await t.shot('none')
-  await t.evaluate(`document.getElementById('effect-reset').click()`);await sleep(300);t.check(await on()==='111'&&await targets(),'back to the defaults')
+  await t.click('input[value=c1]');await t.race();await t.press('Escape');t.check(await on()==='1111','all on at medium');await sleep(300);t.check(await targets(),'target in use');await t.shot('all')
+  await flip('bloom');await sleep(300);t.check(await targets(),'grading alone');await flip('bloom');await flip('grade');await sleep(300);t.check(await targets(),'glow alone');await flip('bloom');await flip('smoke');await sleep(300);t.check(await on()==='0001'&&!await targets(),'off frees the target');await t.shot('none')
+  await t.evaluate(`document.getElementById('effect-reset').click()`);await sleep(300);t.check(await on()==='1111'&&await targets(),'back to the defaults')
   await t.evaluate(`document.querySelector('#effect-options').open=true`);await t.shot('menu');await t.press('Escape')
   for(const v of ['high','cockpit','hood']){await t.press('KeyC');await sleep(500);await t.shot(v)}
-  await t.press('Escape');await t.click('#home');await t.click('input[value=low]');await t.race();await t.press('Escape');t.check(await on()==='011','no glow at low');await t.press('Escape');await t.press('KeyN');await sleep(400);await t.shot('low-day')
+  await t.press('Escape');await t.click('#home');await t.click('input[value=low]');await t.race();await t.press('Escape');t.check(await on()==='0110','no glow at low');await t.press('Escape');await t.press('KeyN');await sleep(400);await t.shot('low-day')
+ }),
+ scenario('rain',async t=>{
+  // Chosen in the menu, switched while paused, day and night; the dry picture and its memory come back.
+  const wet=()=>t.evaluate('tnrC1.scene.getObjectByName("Rain").visible+","+tnrC1.reflecting+","+tnrC1.cabin.wiper.on')
+  await t.click('input[value=c1]');await t.click('input[value=rain]');await t.race();await sleep(600);t.check(await wet()==='true,true,true','rain on '+await wet());t.check(await t.evaluate('tnrC1.cabin.wiper.parked')===2,'parked wipers found')
+  await t.key('down','KeyW');await sleep(1800);await t.shot('chase');await t.press('KeyC');await t.press('KeyC');await sleep(300)
+  const phase=()=>t.evaluate('tnrC1.cabin.wiper.uniforms.phase.value'),a=await phase();await sleep(200);t.check(await phase()!==a,'wiper moves');await t.shot('cockpit');await t.key('up','KeyW')
+  await t.press('KeyN');await sleep(400);await t.shot('cockpit-day')
+  await t.press('Escape');const b=await phase();await sleep(250);t.check(await phase()===b,'wiper rests in pause')
+  const flip=q=>t.evaluate(`document.querySelector('${q}').click()`)
+  await flip('#effect-options input[name=mirror]');await sleep(250);t.check(await wet()==='true,false,true','reflection off');await flip('#effect-options input[name=mirror]')
+  await flip('#rain-switch');await sleep(300);t.check(await wet()==='false,false,false','dry again '+await wet());await t.shot('dry');await flip('#rain-switch');await sleep(300);t.check(await wet()==='true,true,true','rain again')
+  await t.press('Escape');await t.evaluate('{const c=tnrC1.race;Object.assign(c.p,c.at(c.view.d[1350],0),{speed:20})}');await sleep(1200);await t.shot('covered')
+  await t.press('Escape');await t.click('#home');await t.click('input[value=low]');await t.race();await sleep(500);t.check(await wet()==='true,false,true','no reflection at low');await t.shot('low')
  }),
  scenario('doors',async t=>{
   const d=k=>t.evaluate('tnrC1.doors.'+k),full=()=>t.until('tnrC1.doors.amount===1',9000,50),shut=()=>t.until('tnrC1.doors.amount===0',9000,50)

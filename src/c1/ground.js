@@ -13,11 +13,11 @@ function grain(){
  shared=new T.DataTexture(d,n,n);shared.wrapS=shared.wrapT=T.RepeatWrapping;shared.magFilter=T.LinearFilter;shared.minFilter=T.LinearMipmapLinearFilter;shared.generateMipmaps=true;shared.needsUpdate=true;return shared
 }
 const world=s=>{s.uniforms.grain={value:grain()};s.vertexShader='varying vec3 vWorld;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vWorld=(modelMatrix*vec4(transformed,1.)).xyz;')}
-export function groundMaterial(map,night){
+export function groundMaterial(map,night,wet={value:0}){
  map.colorSpace=T.NoColorSpace;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.anisotropy=4;map.needsUpdate=true
  const m=new T.MeshStandardMaterial({map,roughness:.95,metalness:0,side:T.DoubleSide})
- m.onBeforeCompile=s=>{world(s);s.uniforms.night=night
-  s.fragmentShader='uniform float night;varying vec3 vWorld;\n'+NOISE+'float bump,lampLight;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+ m.onBeforeCompile=s=>{world(s);s.uniforms.night=night;s.uniforms.wet=wet
+  s.fragmentShader='uniform float night,wet;varying vec3 vWorld;\n'+NOISE+'float bump,lampLight;\n'+s.fragmentShader.replace('#include <map_fragment>',`
    vec4 field=texture2D(map,vMapUv);vec3 dist=(field.rgb-.50196)*12.;lampLight=(1.-field.a)*1.2;
    vec2 p=vWorld.xz;float px=max(length(dFdx(p)),length(dFdy(p))),fine=1.-smoothstep(.04,.35,px),mid=1.-smoothstep(.3,2.5,px),aa=max(px*.6,.02);
    float n1=gn(p*.35),n2=gn(p*2.3),n3=gn(p*23.);
@@ -34,8 +34,8 @@ export function groundMaterial(map,night){
    float gutter=smoothstep(.45+aa,.45-aa,dist.r);tar=mix(tar,vec3(.19,.187,.18),gutter*.8);
    col=mix(col,tar,road);
    float kerb=smoothstep(.17+aa,.17-aa,abs(dist.r+.1))*step(-.6,dist.g)*(1.-smoothstep(1.,3.,px));col=mix(col,vec3(.36,.355,.335),kerb);
-   bump=(n3*fine*.5+n2*mid)*(green>.5?1.:.35);diffuseColor.rgb=col;`)
-   .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.94,.78,road);')
+   bump=(n3*fine*.5+n2*mid)*(green>.5?1.:.35);diffuseColor.rgb=col*(1.-.38*wet*(1.-.6*green));`)
+   .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.94,.78,road),mix(.5,.2,road),wet*(1.-green));')
    .replace('#include <normal_fragment_maps>','{vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),r1=cross(b,normal),r2=cross(normal,a);float det=dot(a,r1);vec3 g=sign(det)*(dFdx(bump)*r1+dFdy(bump)*r2);normal=normalize(abs(det)*normal-g*.05);}')
    .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.44)*lampLight*night*1.9;')
  }

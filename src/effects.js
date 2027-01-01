@@ -1,6 +1,6 @@
 // Picture effects the driver can switch one by one. Untouched switches follow the quality level.
 const KEY='tnr.effects'
-export const EFFECTS=['bloom','grade','smoke']
+export const EFFECTS=['bloom','grade','smoke','mirror']
 export function normalizeEffects(raw){
  const r=raw&&typeof raw==='object'?raw:{};return Object.fromEntries(EFFECTS.map(k=>[k,typeof r[k]==='boolean'?r[k]:null]))
 }
@@ -8,7 +8,7 @@ export function loadEffects(store){try{return normalizeEffects(JSON.parse((store
 export function saveEffects(chosen,store){try{(store??localStorage).setItem(KEY,JSON.stringify(chosen))}catch{}}
 /** What is really on: the driver's choice, otherwise what suits the quality level. */
 export function resolveEffects(chosen,quality,mobile=false){
- const low=quality==='low',usual={bloom:!low,grade:!(low&&mobile),smoke:true}
+ const low=quality==='low',usual={bloom:!low,grade:!(low&&mobile),smoke:true,mirror:!low&&!mobile}
  return Object.fromEntries(EFFECTS.map(k=>[k,chosen[k]??usual[k]]))
 }
 /** Wires the switches inside `root`; `chosen` is changed in place. Returns a function that redraws them; call it once the game is ready. */

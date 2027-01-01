@@ -12,17 +12,19 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
  const chosen=loadEffects(),effects=()=>resolveEffects(chosen,choice.quality,mobile())
  let post=null
  const dropPost=()=>{post?.dispose();post=null}
+ const rain=on=>{choice.weather=on?'rain':'clear';try{localStorage.setItem('tnr.c1.weather',choice.weather)}catch{}session?.weather(on);sync()}
+ $('rain-switch').addEventListener('change',e=>rain(e.target.checked))
  let session=null,abort=null,built='',seated='',told=0
- const choice={mode:'Competition',time:'night',quality:'medium'}
- const allowed={mode:['Competition','FreeRoam'],time:['night','day'],quality:['low','medium','high']}
+ const choice={mode:'Competition',time:'night',quality:'medium',weather:'clear'}
+ const allowed={mode:['Competition','FreeRoam'],time:['night','day'],quality:['low','medium','high'],weather:['clear','rain']}
  for(const k of Object.keys(choice)){
   try{const v=localStorage.getItem('tnr.c1.'+k);if(allowed[k].includes(v))choice[k]=v}catch{}
-  document.querySelectorAll(`input[name="c1${k}"]`).forEach(i=>i.addEventListener('change',()=>{if(!i.checked)return;choice[k]=i.value;try{localStorage.setItem('tnr.c1.'+k,i.value)}catch{}if(k==='time')session?.theme(i.value==='night')}))
+  document.querySelectorAll(`input[name="c1${k}"]`).forEach(i=>i.addEventListener('change',()=>{if(!i.checked)return;choice[k]=i.value;try{localStorage.setItem('tnr.c1.'+k,i.value)}catch{}if(k==='time')session?.theme(i.value==='night');if(k==='weather')rain(i.value==='rain')}))
  }
  if(blocked){$('c1-card').querySelector('input').disabled=true;$('c1-card').classList.add('disabled');$('c1-note').textContent='僅線上版提供'}
  const bench=params.has('bench')&&!blocked?createBench(renderer):null
  if(bench){choice.mode='Competition';if(allowed.time.includes(params.get('time')))choice.time=params.get('time');if(allowed.quality.includes(params.get('quality')))choice.quality=params.get('quality')}
- const sync=()=>{for(const k of Object.keys(choice))document.querySelectorAll(`input[name="c1${k}"]`).forEach(i=>i.checked=i.value===choice[k])};sync()
+ const sync=()=>{for(const k of Object.keys(choice))document.querySelectorAll(`input[name="c1${k}"]`).forEach(i=>i.checked=i.value===choice[k]);$('rain-switch').checked=choice.weather==='rain'};sync()
  const showEffects=bindEffectControls($('effect-options'),chosen,effects)
  const want=()=>choice.quality+(mobile()?'/m':'/d')
  function release(){abort?.abort();abort=null;if(session){session.dispose();dropPost();session=null;cockpit.setFar(650);syncDevice()}}
@@ -34,7 +36,7 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
   try{
    const {createC1}=await import('./session.js')
    renderer.setPixelRatio(ratio(mobile()))
-   const next=await createC1(renderer,{quality:choice.quality,night:choice.time==='night',mobile:mobile(),signal:control.signal,progress,mirrors:cockpit.mirrors})
+   const next=await createC1(renderer,{quality:choice.quality,night:choice.time==='night',rain:choice.weather==='rain',mobile:mobile(),signal:control.signal,progress,mirrors:cockpit.mirrors})
    if(control.signal.aborted){next.dispose();return}
    post=createPost(renderer,allowed.quality.indexOf(choice.quality),effects);post.compile();showEffects()
    session=next;seated='';built=want();abort=null;cockpit.setFar(1800);syncDevice();$('loading').classList.add('hidden');then()
@@ -52,7 +54,7 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
   blocked,load,release,pixelRatio:ratio,
   get session(){return session},get active(){return !!session},get ready(){return !!session&&built===want()},
   get roaming(){return session?.mode==='FreeRoam'},
-  start(){session.start(choice.mode);session.theme(choice.time==='night')},
+  start(){session.start(choice.mode);session.weather(choice.weather==='rain');session.theme(choice.time==='night')},
   toggleNight(){if(!session)return;choice.time=session.night?'day':'night';session.theme(choice.time==='night');sync();try{localStorage.setItem('tnr.c1.time',choice.time)}catch{}},
   syncHud(){for(const id of ['touch-respawn','touch-night','touch-doors'])$(id).hidden=!session;$('mirror-options').hidden=$('effect-options').hidden=!session;if(!session)game.classList.remove('cabin-view')},
   /** Key O or the touch button: only on the road, and only while the car stands. */
@@ -76,9 +78,10 @@ export function createC1Host({renderer,cockpit,game,mobile,assist,drive,raw,stat
    }
    if(inside){
     const auto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false
-    if(session.mirrorsReady&&mirrors.mode!=='off')cockpit.updateMirrors(session.scene,session.pos,forward(),session.left,dt,{settings:mirrors,shape:GLASS});renderer.shadowMap.autoUpdate=auto
+    if(session.mirrorsReady&&mirrors.mode!=='off')session.plain(()=>cockpit.updateMirrors(session.scene,session.pos,forward(),session.left,dt,{settings:mirrors,shape:GLASS}));renderer.shadowMap.autoUpdate=auto
    }else cockpit.hide()
-   session.smoke.on=effects().smoke;post.begin();renderer.render(session.scene,session.camera);if(inside)session.drawCabin();post.end(session.night)
+   const on=effects(),glass=inside&&session.rain;session.smoke.on=on.smoke;session.reflect(on.mirror)
+   post.begin(glass);renderer.render(session.scene,session.camera);if(inside)session.drawCabin(glass?post.picture:null);post.end(session.night)
   },
   bench:bench&&{tick(now,mode){if(!session)return;if(mode==='race')bench.frame(now);if(mode==='finish'&&!window.tnrBench)bench.finish({quality:choice.quality,time:choice.time,finish:session.race.p.finish,ranking:session.race.ranking().map(c=>[c.name,c.finish]),marks:session.marks,sectors:session.sectors.log})}}
  }

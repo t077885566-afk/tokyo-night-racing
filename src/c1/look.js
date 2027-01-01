@@ -4,6 +4,7 @@ import {facadeMaterial,plantMaterial} from './facade.js'
 import {signMaterial,signGlow,glowShape,signTexture} from './signs.js'
 import {glows} from './post.js'
 import {deckMaterial} from './deck.js'
+import {wetness} from './wet.js'
 import {createShade} from './shade.js'
 import {groundMaterial,paintMaterial,waterMaterial,bankMaterial,treeMaterial,treeGeometry,releaseGrain} from './ground.js'
 const vec=(...a)=>new T.Vector3(...a)
@@ -17,41 +18,49 @@ export function createLook(scene,renderer,level=1){
  // The shadow map moves in whole texels, otherwise every edge crawls while driving.
  const SUN=vec(-64,82,37),basis=new T.Matrix4().lookAt(SUN,vec(0,0,0),vec(0,1,0)),back=basis.clone().invert(),spot=vec(0,0,0),texel=2*SPAN/MAP
  const still=p=>{spot.copy(p).applyMatrix4(back);spot.x=Math.round(spot.x/texel)*texel;spot.y=Math.round(spot.y/texel)*texel;sun.target.position.copy(spot.applyMatrix4(basis));sun.position.copy(spot).add(SUN)}
- const env=[false,true].map(dark=>{
+ // Clear sky by day and night are built at once, the two rainy ones when they are first wanted.
+ const skies={},env=(dark,rain)=>skies[+dark+2*rain]??=(()=>{
   const w=1024,h=512,data=new Float32Array(w*h*4)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const u=x/w,v=y/h-.5,b=Math.sin(x*.073)+Math.cos(x*.28)+Math.sin(x*.62)
    const ht=.022+.09*Math.abs(Math.sin(Math.floor(x/13)*25))
-   const light=Math.exp(-((u-.78)**2+(v-.21)**2)*77),cloud=Math.max(0,Math.sin(x*.042+y*.032)+Math.sin(x*.009-y*.092)+Math.cos(x*.014+y*.085)-1.2)*.07
-   const c=dark?[.006,.016,.053]:[.083,.31,.69],f=Math.exp(-Math.abs(v)*9)
+   const light=rain?0:Math.exp(-((u-.78)**2+(v-.21)**2)*77),cloud=Math.max(0,Math.sin(x*.042+y*.032)+Math.sin(x*.009-y*.092)+Math.cos(x*.014+y*.085)-1.2)*.07
+   const c=rain?dark?[.02,.024,.036]:[.4,.45,.5]:dark?[.006,.016,.053]:[.083,.31,.69],f=Math.exp(-Math.abs(v)*9)
    for(let k=0;k<3;k++){
-    let j=c[k]+f*(dark?.054:.8)+light*(dark?.02:3)+cloud*(dark?.03:1)
+    let j=c[k]+f*(dark?.054:rain?.3:.8)+light*(dark?.02:3)+cloud*(dark?.03:1)
     if(v<ht)j=v<0?(dark?.012:.17):((dark?.018:.24)+b*(dark?.004:.027)+((x%9>2&&y%6>2)?(dark?1.2:.47):0))
     data[(y*w+x)*4+k]=j
    }
    data[(y*w+x)*4+3]=1
   }
   const t=keep(new T.DataTexture(data,w,h,T.RGBAFormat,T.FloatType));t.mapping=T.EquirectangularReflectionMapping;t.needsUpdate=true;return t
- })
- const sky=new T.Mesh(keep(new T.SphereGeometry(1550,48,24)),keep(new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{dark:{value:0}},vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 v;uniform float dark;
+ })()
+ env(false,false);env(true,false)
+ const sky=new T.Mesh(keep(new T.SphereGeometry(1550,48,24)),keep(new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{dark:{value:0},rain:{value:0}},vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 v;uniform float dark,rain;
+ float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
  void main(){vec3 n=normalize(v);float a=pow(max(0.,n.y),.48);
  vec3 c=mix(mix(vec3(.65,.93,1.28),vec3(.015,.31,1.25),a*1.28),mix(vec3(.039,.084,.19),vec3(.002,.005,.022),a*1.4),dark);
  float s=max(dot(n,normalize(vec3(-.55,.35,-1.))),0.);
- gl_FragColor=vec4(c+(1.-dark)*vec3(1.,.81,.56)*(pow(s,9.)*.34+pow(s,380.)*6.),1.);
+ gl_FragColor=vec4(c+(1.-rain)*(1.-dark)*vec3(1.,.81,.56)*(pow(s,9.)*.34+pow(s,380.)*6.),1.);
+ if(rain>0.){ // low cloud; at night the city lights it from below
+  vec2 q=n.xz/(max(n.y,0.)+.22);float m=n2(q*.9)*.55+n2(q*2.3+5.)*.3+n2(q*5.1)*.15,low=exp(-max(n.y,0.)*5.);
+  vec3 day=mix(vec3(.3,.34,.39),vec3(.56,.6,.64),m)+low*.12,nite=mix(vec3(.011,.014,.022),vec3(.03,.033,.045),m)+vec3(.05,.042,.045)*low;
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(day,nite,dark),rain);}
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
- gl_FragColor.a=1.-(1.-dark)*.7*pow(s,380.);
+ gl_FragColor.a=1.-(1.-rain)*(1.-dark)*.7*pow(s,380.);
  }`})))
  sky.frustumCulled=false;scene.add(sky)
  function texture(c){const t=keep(new T.CanvasTexture(c));t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
  const facade=keep(facadeMaterial(level===2?1024:512,[1,4,8][level])),kit=keep(plantMaterial(facade.night)),water=waterMaterial(),paint=keep(paintMaterial(facade.night)),bank=keep(bankMaterial()),leaves=keep(treeMaterial(facade.night)),crown=keep(treeGeometry([14,22,28][level])),swap={Paint:paint,Water:keep(water.material),Bank:bank},shared=new Set([facade.material,kit,paint,water.material,bank,leaves])
  const plateMap=(()=>{const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle='#eeeeea';x.fillRect(0,0,512,256);x.fillStyle='#163428';x.textAlign='center';x.font='bold 64px sans-serif';x.fillText('品川  330',256,78);x.font='bold 145px monospace';x.fillText('41-95',256,220);return texture(c)})()
- const shade=keep(createShade(level)),deck={asphalt:null,concrete:null}
+ const shade=keep(createShade(level)),deck={asphalt:null,concrete:null},wet=wetness();let dry=null
  function zone(root){
   root.traverse(o=>{
    if(!o.isMesh)return
    if(o.name.startsWith('bldg')){o.material.dispose();o.material=facade.material;o.receiveShadow=true}
-   else if(o.name.startsWith('Ground')){const old=o.material;o.material=groundMaterial(old.map,facade.night);old.dispose();o.receiveShadow=true;o.renderOrder=2}
+   else if(o.name.startsWith('Ground')){const old=o.material;o.material=groundMaterial(old.map,facade.night,wet.wet);old.dispose();o.receiveShadow=true;o.renderOrder=2}
    else if(swap[o.name.split('_')[0]]){o.material.dispose();o.material=swap[o.name.split('_')[0]];o.receiveShadow=true;o.renderOrder=3}
    else if(o.name.startsWith('tran'))o.material.color.setHex(0x53657a)
    else if(o.name.startsWith('brid'))o.material.color.setHex(0x82939e)
@@ -70,7 +79,7 @@ export function createLook(scene,renderer,level=1){
     o.material=keep(new T.MeshStandardMaterial({color:0x72b0c8,metalness:.43,roughness:.17,transparent:true,opacity:.24,depthWrite:false,side:T.DoubleSide}));o.castShadow=false
    }
    if(/(Deck|Bypass)_Asphalt/.test(o.name)){
-    o.material=deck.asphalt??=keep(deckMaterial(o.material,level))
+    o.material=deck.asphalt??=keep(deckMaterial(o.material,level,wet))
    }
    const m=o.material
    if(m.name==='loop'||m.name==='spur'){m.emissive.set(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=.45}
@@ -111,18 +120,24 @@ export function createLook(scene,renderer,level=1){
   const lamps=(lampY?[-.39,.39]:[]).map(x=>{const m=new T.Mesh(reverseGeo,reverseMat);m.rotation.y=Math.PI;m.position.set(x,lampY,lampZ);m.visible=false;t.add(m);return m})
   return {body,update(p,dt,stop){under.userData.fit(p);for(const l of lamps)l.visible=p.gear==='R';for(const o of turn)o.rotation.y=p.steer;for(const o of spin)o.rotation.x+=p.speed*dt/.342;if(steering)steering.rotation.z=p.steer*9;if(brake)brake.emissiveIntensity=stop?3:.7}}
  }
- function theme(n){
-  scene.environment=env[+n];scene.environmentIntensity=n?.32:.74;sky.material.uniforms.dark.value=+n
+ function theme(n,rain=false){
+  scene.environment=env(n,rain);scene.environmentIntensity=n?rain?.5:.32:.74;sky.material.uniforms.dark.value=+n;sky.material.uniforms.rain.value=wet.wet.value=+rain
   scene.background=new T.Color(n?0x101c36:0xc0d9e8);scene.fog=new T.FogExp2(n?0x1a3158:0xbcd1e5,n?.00155:.00118)
   renderer.toneMappingExposure=n?1.12:1.04
-  sun.intensity=n?.22:2.65;sun.color.setHex(n?0x91adff:0xfff0d6);sun.castShadow=!n;hemi.intensity=n?.43:1.8
+  // Without a sun there is no shadow map, which is the state the night has compiled already.
+  sun.intensity=n?.22:2.65;sun.color.setHex(n?0x91adff:0xfff0d6);sun.castShadow=!n&&!rain;hemi.intensity=n?.43:1.8
   facade.night.value=+n
+  if(rain){
+   scene.fog.color.setHex(n?0x1a2130:0x8d979f);scene.background.copy(scene.fog.color);scene.fog.density=n?.0028:.0036
+   sun.intensity=n?.1:.35;sun.color.setHex(n?0x91adff:0xdfe8f0);hemi.intensity=n?.4:1.45;if(!n)facade.night.value=.34
+  }
+  const c=deck.concrete;if(c){dry??={color:c.color.clone(),rough:c.roughness};c.color.copy(dry.color).multiplyScalar(rain?.66:1);c.roughness=dry.rough*(rain?.5:1)}
   for(const m of iron)m.emissiveIntensity=n?2.4:0
   for(const m of glow)m.emissiveIntensity=m.userData.base*(n?1.45:.42)
  }
  // Signs exist only when the assets contain them.
  const signs={board:null,glow:null,card:null,async open(bytes){const t=keep(await signTexture(bytes,[2,8,16][level]));signs.board=keep(signMaterial(t,facade.night));signs.glow=keep(signGlow(facade.night));signs.card=keep(glowShape());shared.add(signs.board);shared.add(signs.glow)}}
- return {zone,signs,deck,shade,plant:kit,leaves,crown,bayside,tower,car,theme,isShared:m=>shared.has(m),
+ return {zone,signs,deck,shade,wet,plant:kit,leaves,crown,bayside,tower,car,theme,isShared:m=>shared.has(m),
   tick(p,cam){water.time.value=performance.now()/1000%3600;sky.position.copy(cam.position);still(p)},
   dispose(){releaseGrain();sun.shadow.map?.dispose();for(const x of owned)x.dispose()}}
 }

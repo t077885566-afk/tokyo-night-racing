@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {normalizeDriverSide} from '../cockpit.js'
 import {INSIDE_ONLY} from './doors.js'
+import {createWiper} from './wiper.js'
 export const EYE={height:.935,back:.15,side:.36}
 /** Width / height and vertical field of view of each mirror glass. */
 export const GLASS={center:{aspect:4.03,fov:26},left:{aspect:1.71,fov:40},right:{aspect:1.71,fov:40}}
@@ -36,6 +37,7 @@ export function createCabin(root,mirrors,paint){
  for(const m of mirrors){
   const g=new T.Group(),edge=new T.Mesh(keep(new T.PlaneGeometry(1,1)),frame),view=new T.Mesh(keep(new T.PlaneGeometry(1,1)),glass[m.kind]);edge.position.z=-1;view.position.z=-.9;g.add(edge,view);strip.add(g);insets.push({kind:m.kind,edge,view})
  }
+ const wiper=createWiper(root)
  let aspect=1,side='right',mode='both',angle=0,seen='',shown='',clock=0
  function layout(){
   // Heights are fractions of the screen; the two side views flank the centre one.
@@ -43,7 +45,7 @@ export function createCabin(root,mirrors,paint){
   for(const i of insets){const x=i.kind==='center'?0:(i.kind==='left'?-1:1)*(w.center/2+gap+w[i.kind]/2);i.view.scale.set(w[i.kind],k,1);i.edge.scale.set(w[i.kind]+.012,k+.012,1);i.view.position.x=i.edge.position.x=x;i.view.position.y=i.edge.position.y=y}
   flat.left=-aspect;flat.right=aspect;flat.updateProjectionMatrix()
  }
- function seat(next){side=normalizeDriverSide(next);const x=eyeSide(side);driver.position.x=x;pivot.rotation.y=-Math.sign(x)*.35;camera.position.set(x,EYE.height,-EYE.back);camera.lookAt(x,EYE.height-.65,-EYE.back+28);glow.position.set(x,.62,.12)}
+ function seat(next){side=normalizeDriverSide(next);const x=eyeSide(side);driver.position.x=x;wiper.seat(x);pivot.rotation.y=-Math.sign(x)*.35;camera.position.set(x,EYE.height,-EYE.back);camera.lookAt(x,EYE.height-.65,-EYE.back+28);glow.position.set(x,.62,.12)}
  function resize(a){aspect=a;layout()}
  function setMode(next){if(next===mode&&shown)return;mode=shown=next;for(const m of mirrors)live[m.kind].material=mode==='off'?dark:glass[m.kind]}
  const text=(c,s,x,y,size,color,align='center',weight='bold')=>{c.fillStyle=color;c.font=`${weight} ${size}px "Segoe UI",system-ui,sans-serif`;c.textAlign=align;c.fillText(s,x,y)}
@@ -61,12 +63,12 @@ export function createCabin(root,mirrors,paint){
   const {x:c,w,h}=display;c.fillStyle='#050d14';c.fillRect(0,0,w,h);text(c,info.title,28,44,30,'#5ce6ec','left');text(c,info.time,28,92,44,'#eefaff','left');text(c,'BEST '+info.best,28,128,24,'#8ba4b5','left');if(info.place)text(c,'P'+info.place,w-30,118,92,'#eefaff','right');display.t.needsUpdate=true
  }
  /** `yaw` is the car's heading in the world, `sunAt` the direction towards the sun. */
- function draw(renderer,world,night,fov,yaw,sunAt){
+ function draw(renderer,world,night,fov,yaw,sunAt,behind=null){
   if(camera.fov!==fov||camera.aspect!==aspect){camera.fov=fov;camera.aspect=aspect;camera.updateProjectionMatrix()}
   scene.environment=world.environment;scene.environmentIntensity=night?.55:.42;scene.environmentRotation.y=-yaw
   hemi.intensity=night?1.0:1.15;sun.intensity=night?.12:1.5;sun.color.setHex(night?0x91adff:0xfff0d6);sun.position.copy(sunAt).applyAxisAngle(T.Object3D.DEFAULT_UP,-yaw);glow.intensity=night?.22:.02
   for(const m of strips)m.emissiveIntensity=night?1:.35
-  const clear=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);if(mode==='both'){renderer.clearDepth();renderer.render(strip,flat)}renderer.autoClear=clear
+  const clear=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);if(wiper.on&&behind){wiper.see(behind.texture,behind.width,behind.height);renderer.render(wiper.group,camera)}if(mode==='both'){renderer.clearDepth();renderer.render(strip,flat)}renderer.autoClear=clear
  }
  /** The same cabin for the car seen from outside with its doors open; geometry and materials are shared. */
  function exterior(){
@@ -78,9 +80,9 @@ export function createCabin(root,mirrors,paint){
   return copy
  }
  seat(side);resize(1);setMode('both')
- return {scene,camera,exterior,seat,resize,setMode,gauges,draw,
+ return {scene,camera,wiper,exterior,seat,resize,setMode,gauges,draw,
   dispose(){
-   scene.remove(root);for(const m of meshes){m.geometry.dispose();for(const a of [m.material].flat()){for(const v of Object.values(a))if(v?.isTexture&&!v.isRenderTargetTexture){v.dispose();v.source?.data?.close?.()}a.dispose()}}
+   wiper.dispose();scene.remove(root);for(const m of meshes){m.geometry.dispose();for(const a of [m.material].flat()){for(const v of Object.values(a))if(v?.isTexture&&!v.isRenderTargetTexture){v.dispose();v.source?.data?.close?.()}a.dispose()}}
    for(const x of owned)x.dispose()}
  }
 }
