@@ -1,6 +1,7 @@
 // Sky, light, facade and car materials of the accepted Phase4A2a look.
 import * as T from 'three'
 import {facadeMaterial,plantMaterial} from './facade.js'
+import {signMaterial,signGlow,glowShape,signTexture} from './signs.js'
 import {groundMaterial,paintMaterial,waterMaterial,bankMaterial,treeMaterial,treeGeometry,releaseGrain} from './ground.js'
 const vec=(...a)=>new T.Vector3(...a)
 export function createLook(scene,renderer,level=1){
@@ -116,7 +117,9 @@ export function createLook(scene,renderer,level=1){
   for(const m of iron)m.emissiveIntensity=n?2.4:0
   for(const m of glow)m.emissiveIntensity=m.userData.base*(n?1.45:.42)
  }
- return {zone,plant:kit,leaves,crown,bayside,tower,car,theme,isShared:m=>shared.has(m),
+ // Signs exist only when the assets contain them.
+ const signs={board:null,glow:null,card:null,async open(bytes){const t=keep(await signTexture(bytes,[2,8,16][level]));signs.board=keep(signMaterial(t,facade.night));signs.glow=keep(signGlow(facade.night));signs.card=keep(glowShape());shared.add(signs.board);shared.add(signs.glow)}}
+ return {zone,signs,plant:kit,leaves,crown,bayside,tower,car,theme,isShared:m=>shared.has(m),
   tick(p,cam){water.time.value=performance.now()/1000%3600;sky.position.copy(cam.position);sun.target.position.copy(p);sun.position.copy(p).add(vec(-64,82,37))},
   dispose(){releaseGrain();sun.shadow.map?.dispose();for(const x of owned)x.dispose()}}
 }

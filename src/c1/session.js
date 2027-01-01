@@ -37,7 +37,8 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  try{
  const assets=await openAssets(GAME_VERSION,signal),{manifest}=assets
  const first=mobile?['city']:['city','53393588','53393598']
- const names=['course.json','access.json','cockpit.glb',...CARS.map(n=>n+'.glb'),'tower.glb','bayside.glb','structure.glb','equipment.glb',...first.flatMap(z=>['zone_'+z+'.glb','kit_'+z+'.bin','trees_'+z+'.bin'])]
+ const signed=!!manifest.files['signs.webp']
+ const names=['course.json','access.json','cockpit.glb',...CARS.map(n=>n+'.glb'),'tower.glb','bayside.glb','structure.glb','equipment.glb',...first.flatMap(z=>['zone_'+z+'.glb','kit_'+z+'.bin','trees_'+z+'.bin',...signed?['signs_'+z+'.bin']:[]]),...signed?['signs.webp']:[]]
  const total=names.reduce((s,n)=>s+manifest.files[n].bytes,0),got=new Map()
  const track=n=>v=>{got.set(n,v);progress(.8*[...got.values()].reduce((a,b)=>a+b,0)/total,'下載場景')}
  const [course,access]=await Promise.all(['course.json','access.json'].map(n=>assets.json(n,track(n))))
@@ -53,10 +54,10 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  const reveal=[],reach=[[70,200],[130,360],[190,460]][mobile?0:level]
  async function openZone(id){
   const start=performance.now(),watch=n=>first.includes(id)&&!ready?track(n):undefined
-  const [root,kit,trees]=await Promise.all([assets.model('zone_'+id+'.glb',watch('zone_'+id+'.glb')),assets.bytes('kit_'+id+'.bin',watch('kit_'+id+'.bin')),assets.bytes('trees_'+id+'.bin',watch('trees_'+id+'.bin'))])
+  const [root,kit,trees,signs]=await Promise.all([assets.model('zone_'+id+'.glb',watch('zone_'+id+'.glb')),assets.bytes('kit_'+id+'.bin',watch('kit_'+id+'.bin')),assets.bytes('trees_'+id+'.bin',watch('trees_'+id+'.bin')),signed?assets.bytes('signs_'+id+'.bin',watch('signs_'+id+'.bin')):null])
   mark('parse',start,{id});const t=performance.now()
   if(disposed){releaseTree(root);throw Error('closed')}
-  look.zone(root);for(const p of [plant(kit,look.plant),plant(trees,look.leaves,look.crown)]){root.add(p);if(ready)p.userData.lod(camera.position,...reach)}
+  look.zone(root);for(const p of [plant(kit,look.plant),plant(trees,look.leaves,look.crown),...signs?[plant(signs,look.signs.board),plant(signs,look.signs.glow,look.signs.card)]:[]]){root.add(p);if(ready)p.userData.lod(camera.position,...reach)}
   if(ready){
    // Upload one mesh per frame so that a zone never lands in a single frame.
    root.traverse(o=>{if(o.isMesh){o.visible=false;reveal.push(o)}})
@@ -66,6 +67,7 @@ export async function createC1(renderer,{quality='medium',night=true,mobile=fals
  }
  let ready=false
  const bodies={}
+ if(signed)await look.signs.open(await assets.bytes('signs.webp',track('signs.webp')))
  sectors=new Sectors(manifest.zones,openZone,root=>{for(let i=reveal.length;i--;)if(!reveal[i].parent||root.getObjectById(reveal[i].id))reveal.splice(i,1);releaseTree(root)})
  const [tower,bayside,structure,equipment]=await Promise.all([...['tower','bayside','structure','equipment'].map(n=>assets.model(n+'.glb',track(n+'.glb'))),sectors.preload(first),assets.model('cockpit.glb',track('cockpit.glb')).then(m=>{bodies.cockpit=m}),...CARS.map(async n=>{bodies[n]=await assets.model(n+'.glb',track(n+'.glb'))})])
  if(signal?.aborted)throw new DOMException('aborted','AbortError')

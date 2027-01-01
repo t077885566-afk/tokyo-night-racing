@@ -174,7 +174,7 @@ export function pack(boxes){
  for(const [k,l] of [...cells].sort()){
   const [x,y]=k.split(',').map(v=>v*128),z0=Math.min(...l.map(b=>b.z)),z1=Math.max(...l.map(b=>b.z+b.h));l.sort((p,q)=>q.big-p.big)
   head.push({x,y,z:[+z0.toFixed(1),+z1.toFixed(1)],from:i,count:l.length,big:l.filter(b=>b.big).length})
-  for(const b of l){const yaw=((b.yaw%(2*Math.PI))+2*Math.PI)%(2*Math.PI);a.set([(b.x-x)*256,(b.y-y)*256,(b.z+20)*128,yaw/(2*Math.PI)*65535,b.l*200,b.h*200,b.d*200,0].map(v=>clamp(Math.round(v),0,65535)),i*8);c.set([...b.color,b.kind],i*4);i++}
+  for(const b of l){const yaw=((b.yaw%(2*Math.PI))+2*Math.PI)%(2*Math.PI);a.set([(b.x-x)*256,(b.y-y)*256,(b.z+20)*128,yaw/(2*Math.PI)*65535,b.l*200,b.h*200,b.d*200,b.extra??0].map(v=>clamp(Math.round(v),0,65535)),i*8);c.set([...b.color,b.kind],i*4);i++}
  }
  let j=Buffer.from(JSON.stringify(head));j=Buffer.concat([j,Buffer.alloc((4-(j.length+4)%4)%4,32)]);const n=Buffer.alloc(4);n.writeUInt32LE(j.length)
  return Buffer.concat([n,j,Buffer.from(a.buffer),Buffer.from(c.buffer)])
